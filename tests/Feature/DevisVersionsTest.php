@@ -417,8 +417,9 @@ class DevisVersionsTest extends TestCase
             ->assertJsonPath('versions.1.statut_libelle', 'En préparation')
             ->assertJsonPath('versions.1.courante', true);
 
-        // Un devis sans autre version : une seule entrée.
-        $this->assertSame(3, $this->agirEn($this->commercial)->getJson('/api/devis')->assertOk()->json('total'));
+        // La liste montre une ligne par devis ; toutes les versions sur demande (lot V2).
+        $this->assertSame(2, $this->agirEn($this->commercial)->getJson('/api/devis')->assertOk()->json('total'));
+        $this->assertSame(3, $this->agirEn($this->commercial)->getJson('/api/devis?toutes_versions=1')->assertOk()->json('total'));
         // Le filtre « groupe » rend toutes les versions d'un devis, depuis n'importe laquelle.
         foreach ([$devis['id'], $v2] as $id) {
             $this->assertSame(2, $this->agirEn($this->commercial)->getJson("/api/devis?groupe={$id}")->assertOk()->json('total'));

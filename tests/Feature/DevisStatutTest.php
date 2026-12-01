@@ -106,7 +106,7 @@ class DevisStatutTest extends TestCase
         return $this->chez(fn () => Opportunite::query()->with('etape')->findOrFail($affaire->id)->etape->code);
     }
 
-    public function test_les_treize_statuts_et_les_passages_autorises(): void
+    public function test_les_quatorze_statuts_et_les_passages_autorises(): void
     {
         $this->assertSame(
             ['accepte', 'annule', 'consulte', 'delivre', 'en_attente_derogation', 'en_preparation', 'envoye', 'expire',

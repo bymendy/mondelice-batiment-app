@@ -298,9 +298,10 @@ class VersionsDevis
      *
      * @param Devis $source
      * @param Devis $cible Devis vide, déjà enregistré.
+     * @param bool $lier Vrai pour une version : chaque ligne garde le lien avec celle dont elle est la copie.
      * @return void
      */
-    private function copierContenu(Devis $source, Devis $cible): void
+    public function copierContenu(Devis $source, Devis $cible, bool $lier = true): void
     {
         $parametres = DevisParametres::query()->where('devis_id', $source->getKey())->first();
         if ($parametres === null) {
@@ -332,7 +333,7 @@ class VersionsDevis
             $copie->devis_id = $cible->getKey();
             $copie->lot_id = $ligne->lot_id !== null ? ($lots[(int) $ligne->lot_id] ?? null) : null;
             $copie->emplacement_id = $ligne->emplacement_id !== null ? ($lots[(int) $ligne->emplacement_id] ?? null) : null;
-            $copie->ligne_origine_id = $ligne->getKey();
+            $copie->ligne_origine_id = $lier ? $ligne->getKey() : null;
             $copie->save();
 
             foreach ($ligne->composants as $composant) {

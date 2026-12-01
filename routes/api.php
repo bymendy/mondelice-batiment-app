@@ -287,3 +287,9 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
 Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('devis/{devis}/versions', [\App\Http\Controllers\VersionDevisController::class, 'store'])->whereNumber('devis');
 });
+
+// Module Devis, lot V2 : comparatif entre versions et duplication d'un devis.
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('devis/{devis}/comparer/{autre}', [\App\Http\Controllers\ComparaisonDevisController::class, 'show'])->whereNumber('devis')->whereNumber('autre');
+    Route::post('devis/{devis}/dupliquer', [\App\Http\Controllers\DuplicationDevisController::class, 'store'])->whereNumber('devis');
+});

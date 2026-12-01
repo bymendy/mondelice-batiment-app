@@ -42,6 +42,8 @@ class DevisController extends Controller implements HasMiddleware
      *
      * Query params : client_id, opportunite_id, statut, auteur_id, groupe
      * (identifiant d'une version : rend toutes les versions du même devis),
+     * toutes_versions (1 : une ligne par version ; sinon une ligne par devis,
+     * avec `nombre_versions`),
      * recherche (numero, titre, nom du client), par_page (defaut 25, max 100).
      *
      * @param Request $request
@@ -50,6 +52,12 @@ class DevisController extends Controller implements HasMiddleware
     public function index(Request $request): JsonResponse
     {
         $requete = AccesDevis::visibles($request->user())->with(['client', 'auteur:id,name']);
+
+        // Lot V2 : une ligne par devis (la version qui compte), sauf demande contraire.
+        \App\Services\Devis\ListeVersionsDevis::compter($requete, $request->user());
+        if (! $request->boolean('toutes_versions') && ! $request->filled('groupe')) {
+            \App\Services\Devis\ListeVersionsDevis::uneParDevis($requete, $request->user());
+        }
 
         foreach (['client_id', 'opportunite_id', 'auteur_id'] as $champ) {
             if ($request->filled($champ)) {
@@ -77,6 +85,7 @@ class DevisController extends Controller implements HasMiddleware
                         ->where('nom', 'ilike', "%{$terme}%")
                         ->orWhere('prenom', 'ilike', "%{$terme}%")
                         ->orWhere('raison_sociale', 'ilike', "%{$terme}%"));
+                \App\Services\Devis\ListeVersionsDevis::ouNumeroDUneVersion($q, (string) $terme);
             });
         }
 
