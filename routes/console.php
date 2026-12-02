@@ -2,7 +2,15 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Tâche 3.7, lot A : automatisations des devis, chaque nuit à 3 h (fuseau métier).
+// En production, le planificateur doit tourner : `php artisan schedule:run` chaque minute.
+Schedule::command('devis:automatisations')
+    ->dailyAt('03:00')
+    ->timezone((string) config('app.fuseau_metier', 'Europe/Paris'))
+    ->withoutOverlapping();

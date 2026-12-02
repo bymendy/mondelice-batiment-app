@@ -99,6 +99,11 @@ class ChangementStatutDevis
             }
         });
 
+        // Tâche 3.7 : les autres devis de l'affaire ne sont pas annulés ; leurs auteurs sont prévenus.
+        if ($vers === 'accepte') {
+            PropositionsDevis::signalerAutresOuverts($devis, $auteur);
+        }
+
         return $devis;
     }
 }

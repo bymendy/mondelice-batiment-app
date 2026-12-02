@@ -44,6 +44,7 @@ class DevisController extends Controller implements HasMiddleware
      * (identifiant d'une version : rend toutes les versions du même devis),
      * toutes_versions (1 : une ligne par version ; sinon une ligne par devis,
      * avec `nombre_versions`),
+     * a_relancer (1 : devis envoyés, sans réponse, dont le délai de relance est atteint),
      * recherche (numero, titre, nom du client), par_page (defaut 25, max 100).
      *
      * @param Request $request
@@ -74,6 +75,11 @@ class DevisController extends Controller implements HasMiddleware
 
         if ($request->filled('statut')) {
             $requete->where('statut', (string) $request->input('statut'));
+        }
+
+        // Tâche 3.7 : devis envoyés, sans réponse, dont le délai de relance est atteint.
+        if ($request->boolean('a_relancer')) {
+            \App\Services\Devis\AutomatisationsDevis::filtrerARelancer($requete);
         }
 
         if ($request->filled('recherche')) {
@@ -227,6 +233,8 @@ class DevisController extends Controller implements HasMiddleware
             'statut_libelle' => \App\Services\Devis\StatutsDevis::libelle((string) $devis->statut),
             'macro_etat' => \App\Services\Devis\StatutsDevis::macroEtat((string) $devis->statut),
         ], \App\Services\Devis\MarcheDevis::pour($devis, request()->user()),
-            \App\Services\Devis\VersionsDevis::pour($devis, request()->user()));
+            \App\Services\Devis\VersionsDevis::pour($devis, request()->user()),
+            \App\Services\Devis\AutomatisationsDevis::pour($devis),
+            \App\Services\Devis\PropositionsDevis::pour($devis, request()->user()));
     }
 }

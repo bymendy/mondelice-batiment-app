@@ -132,9 +132,14 @@ class OpportuniteController extends Controller implements HasMiddleware
     {
         $affaire = $this->perimetre($request)->findOrFail($opportunite);
 
-        return response()->json($affaire->load([
+        $affaire->load([
             'etape', 'client', 'contact', 'adresseChantier', 'source', 'commercial:id,name', 'motifPerte',
             'historique.etapeVers',
+        ]);
+
+        // Tâche 3.7 : ce que l'application propose (annuler d'autres devis, classer l'affaire).
+        return response()->json(array_merge($affaire->toArray(), [
+            'propositions' => \App\Services\Devis\PropositionsDevis::pourAffaire($affaire, $request->user()),
         ]));
     }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Support\OrigineAction;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity as SpatieActivity;
 
@@ -30,6 +31,30 @@ use Spatie\Activitylog\Models\Activity as SpatieActivity;
 class Activity extends SpatieActivity
 {
     use BelongsToTenant;
+
+    /**
+     * Tâche 3.7 : pendant une automatisation (App\Support\OrigineAction), chaque
+     * entrée créée est marquée « système », avec le nom de la règle, et sans
+     * auteur humain. Hors automatisation, rien ne change (« human » par défaut).
+     *
+     * @return void
+     */
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        static::creating(function (Activity $entree): void {
+            $regle = OrigineAction::regle();
+            if ($regle === null) {
+                return;
+            }
+
+            $entree->triggered_by = 'system';
+            $entree->automation_rule = $regle;
+            $entree->causer_id = null;
+            $entree->causer_type = null;
+        });
+    }
 
     /**
      * Bloque toute tentative de modification d'une entrée existante.

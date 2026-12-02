@@ -40,6 +40,9 @@ class DerogationDevis extends Model
 
     public const ANNULEE = 'annulee';
 
+    /** Restée sans réponse : fermée par l'application (tâche 3.7). */
+    public const EXPIREE = 'expiree';
+
     protected $table = 'derogations_devis';
 
     protected $fillable = [

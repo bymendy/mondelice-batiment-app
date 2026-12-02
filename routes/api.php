@@ -293,3 +293,8 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::get('devis/{devis}/comparer/{autre}', [\App\Http\Controllers\ComparaisonDevisController::class, 'show'])->whereNumber('devis')->whereNumber('autre');
     Route::post('devis/{devis}/dupliquer', [\App\Http\Controllers\DuplicationDevisController::class, 'store'])->whereNumber('devis');
 });
+
+// Tâche 3.7, lot A : le commercial note une relance faite auprès du client.
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::post('devis/{devis}/relancer', [\App\Http\Controllers\RelanceDevisController::class, 'store'])->whereNumber('devis');
+});

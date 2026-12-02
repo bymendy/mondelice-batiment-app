@@ -93,6 +93,6 @@ class DevisStatutController extends Controller implements HasMiddleware
         return array_merge($devis->toArray(), [
             'statut_libelle' => StatutsDevis::libelle((string) $devis->statut),
             'macro_etat' => StatutsDevis::macroEtat((string) $devis->statut),
-        ]);
+        ], \App\Services\Devis\PropositionsDevis::pour($devis, request()->user()));
     }
 }

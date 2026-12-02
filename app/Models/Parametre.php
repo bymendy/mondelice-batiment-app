@@ -76,6 +76,36 @@ class Parametre extends Model
             'regle' => 'integer|min:1|max:720',
             'permission' => 'parametres.seuils',
         ],
+        'relance_devis_1_jours' => [
+            'libelle' => 'Relance des devis : nombre de jours après l\'envoi avant l\'alerte « première relance à faire »',
+            'defaut' => 3,
+            'regle' => 'integer|min:1|max:90',
+            'permission' => 'pipeline.parametrer',
+        ],
+        'relance_devis_2_jours' => [
+            'libelle' => 'Relance des devis : nombre de jours après l\'envoi avant l\'alerte « deuxième relance à faire »',
+            'defaut' => 7,
+            'regle' => 'integer|min:1|max:90',
+            'permission' => 'pipeline.parametrer',
+        ],
+        'relance_devis_3_jours' => [
+            'libelle' => 'Relance des devis : nombre de jours après l\'envoi avant la dernière alerte « appeler le client ou clore l\'affaire »',
+            'defaut' => 10,
+            'regle' => 'integer|min:1|max:180',
+            'permission' => 'pipeline.parametrer',
+        ],
+        'devis_alerte_fin_validite_jours' => [
+            'libelle' => 'Fin de validité des devis : nombre de jours avant la date de fin pour alerter l\'auteur du devis',
+            'defaut' => 5,
+            'regle' => 'integer|min:0|max:60',
+            'permission' => 'pipeline.parametrer',
+        ],
+        'derogation_expiration_jours' => [
+            'libelle' => 'Dérogations : nombre de jours sans réponse après lequel une demande expire',
+            'defaut' => 7,
+            'regle' => 'integer|min:1|max:90',
+            'permission' => 'pipeline.parametrer',
+        ],
     ];
 
     /**
