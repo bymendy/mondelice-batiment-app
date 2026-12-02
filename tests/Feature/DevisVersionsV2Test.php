@@ -339,6 +339,36 @@ class DevisVersionsV2Test extends TestCase
         $this->dupliquer($devis['id'], ['client_id' => $etranger->id])->assertUnprocessable()->assertJsonValidationErrors('client_id');
     }
 
+    public function test_les_notes_ne_suivent_pas_vers_un_autre_client(): void
+    {
+        $devis = $this->nouveauDevis();
+        $notes = 'M. Dupont : accès par le portail vert, absent le mardi.';
+        $this->chez(fn () => Devis::query()->findOrFail($devis['id'])->forceFill(['notes' => $notes])->save());
+        $origine = $this->enBase($devis['id']);
+        $martin = $this->chez(fn () => Client::create(['type' => 'particulier', 'nom' => 'Martin']));
+
+        // Même client : les notes sont recopiées, que le client soit précisé ou non.
+        $this->dupliquer($devis['id'], ['confirmation' => true])->assertCreated()
+            ->assertJsonPath('notes', $notes)
+            ->assertJsonPath('notes_recopiees', true);
+        $this->dupliquer($devis['id'], ['client_id' => $origine->client_id, 'confirmation' => true])->assertCreated()
+            ->assertJsonPath('notes', $notes)
+            ->assertJsonPath('notes_recopiees', true);
+
+        // Autre client : les notes restent vides, le reste est copié.
+        $copieId = (int) $this->dupliquer($devis['id'], ['client_id' => $martin->id])->assertCreated()
+            ->assertJsonPath('client_id', $martin->id)
+            ->assertJsonPath('notes', null)
+            ->assertJsonPath('notes_recopiees', false)
+            ->json('id');
+        $this->assertNull($this->enBase($copieId)->notes);
+        $this->assertSame(2, $this->chez(fn () => LigneDevis::query()->where('devis_id', $copieId)->count()));
+
+        // Le devis d'origine garde ses notes, et une version (même client) les garde aussi.
+        $this->assertSame($notes, $this->enBase($devis['id'])->notes);
+        $this->assertSame($notes, $this->enBase($this->creerVersion($devis['id']))->notes);
+    }
+
     public function test_dupliquer_une_version_donne_un_devis_sans_lien(): void
     {
         $devis = $this->nouveauDevis();

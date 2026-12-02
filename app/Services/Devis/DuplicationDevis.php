@@ -18,6 +18,10 @@ use Illuminate\Validation\ValidationException;
  * dérogations, ni son journal. Elle n'est pas une version : les deux devis
  * ne sont plus liés.
  *
+ * Les notes du devis ne sont recopiées que si le client reste le même
+ * (décision du 2 décembre 2026) : pour un autre client, elles sont laissées
+ * vides, car elles peuvent contenir des informations sur le premier client.
+ *
  * Alerte de doublon : si un devis encore ouvert a le même client, le même
  * chantier et le même montant, la copie attend une confirmation.
  */
@@ -90,7 +94,8 @@ class DuplicationDevis
                 'auteur_id' => $auteur->getKey(),
                 'date_devis' => now()->toDateString(),
                 'validite_jours' => $source->validite_jours ?? 30,
-                'notes' => $source->notes,
+                // Autre client : les notes ne suivent pas, elles peuvent parler du premier client.
+                'notes' => (int) $donnees['client_id'] === (int) $source->client_id ? $source->notes : null,
             ]);
             $copie->date_expiration = $copie->date_devis->copy()->addDays($copie->validite_jours);
             $copie->save();

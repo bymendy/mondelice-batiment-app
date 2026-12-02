@@ -34,6 +34,9 @@ class DuplicationDevisController extends Controller implements HasMiddleware
      * `adresse_chantier_id` (une adresse de chantier du client de la copie),
      * `titre`, `portee` (`prive` par défaut), `confirmation`.
      *
+     * Pour un autre client, les notes du devis copié ne sont pas reprises ;
+     * la réponse le dit (`notes_recopiees`).
+     *
      * Si un devis ouvert a le même client, le même chantier et le même
      * montant, la réponse est un 409 qui liste ces devis ; renvoyer la
      * demande avec `confirmation: true` crée la copie.
@@ -110,6 +113,8 @@ class DuplicationDevisController extends Controller implements HasMiddleware
             'statut_libelle' => StatutsDevis::libelle((string) $copie->statut),
             'macro_etat' => StatutsDevis::macroEtat((string) $copie->statut),
             'duplique_de' => ['id' => $source->getKey(), 'numero' => $source->numero],
+            // Faux quand la copie est faite pour un autre client : les notes n'ont pas suivi.
+            'notes_recopiees' => ! $autreClient,
         ], VersionsDevis::pour($copie, $request->user())), 201);
     }
 }
