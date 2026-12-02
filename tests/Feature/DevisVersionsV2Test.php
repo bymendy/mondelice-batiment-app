@@ -356,7 +356,7 @@ class DevisVersionsV2Test extends TestCase
             ->assertJsonPath('notes_recopiees', true);
 
         // Autre client : les notes restent vides, le reste est copié.
-        $copieId = (int) $this->dupliquer($devis['id'], ['client_id' => $martin->id])->assertCreated()
+        $copieId = (int) $this->dupliquer($devis['id'], ['client_id' => $martin->id, 'titre' => 'Salle de bain Martin'])->assertCreated()
             ->assertJsonPath('client_id', $martin->id)
             ->assertJsonPath('notes', null)
             ->assertJsonPath('notes_recopiees', false)
@@ -367,6 +367,35 @@ class DevisVersionsV2Test extends TestCase
         // Le devis d'origine garde ses notes, et une version (même client) les garde aussi.
         $this->assertSame($notes, $this->enBase($devis['id'])->notes);
         $this->assertSame($notes, $this->enBase($this->creerVersion($devis['id']))->notes);
+    }
+
+    public function test_un_autre_client_exige_un_nouveau_titre(): void
+    {
+        $devis = $this->nouveauDevis();
+        $origine = $this->enBase($devis['id']);
+        $martin = $this->chez(fn () => Client::create(['type' => 'particulier', 'nom' => 'Martin']));
+
+        // Sans titre, ou avec un titre vide : refus, rien n'est créé.
+        $this->dupliquer($devis['id'], ['client_id' => $martin->id])->assertUnprocessable()->assertJsonValidationErrors('titre');
+        $this->dupliquer($devis['id'], ['client_id' => $martin->id, 'titre' => '   '])->assertUnprocessable()->assertJsonValidationErrors('titre');
+        $this->assertSame(1, $this->chez(fn () => Devis::query()->count()));
+
+        // Avec un titre : la copie est créée, avec un rappel de relecture.
+        $reponse = $this->dupliquer($devis['id'], ['client_id' => $martin->id, 'titre' => 'Salle de bain Martin'])->assertCreated()
+            ->assertJsonPath('titre', 'Salle de bain Martin')
+            ->assertJsonPath('client_id', $martin->id);
+        $this->assertStringContainsString('relisez', (string) $reponse->json('avertissement'));
+
+        // Même client, précisé ou non : le titre est recopié, sans avertissement.
+        foreach ([['confirmation' => true], ['client_id' => $origine->client_id, 'confirmation' => true]] as $corps) {
+            $this->dupliquer($devis['id'], $corps)->assertCreated()
+                ->assertJsonPath('titre', 'Rénovation de la salle de bain')
+                ->assertJsonPath('avertissement', null);
+        }
+
+        // Même client avec un nouveau titre : il est pris.
+        $this->dupliquer($devis['id'], ['titre' => 'Salle de bain, étage', 'confirmation' => true])->assertCreated()
+            ->assertJsonPath('titre', 'Salle de bain, étage');
     }
 
     public function test_dupliquer_une_version_donne_un_devis_sans_lien(): void

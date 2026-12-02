@@ -35,7 +35,8 @@ class DuplicationDevisController extends Controller implements HasMiddleware
      * `titre`, `portee` (`prive` par défaut), `confirmation`.
      *
      * Pour un autre client, les notes du devis copié ne sont pas reprises ;
-     * la réponse le dit (`notes_recopiees`).
+     * la réponse le dit (`notes_recopiees`). Un nouveau `titre` est alors
+     * obligatoire, et la réponse porte un `avertissement` de relecture.
      *
      * Si un devis ouvert a le même client, le même chantier et le même
      * montant, la réponse est un 409 qui liste ces devis ; renvoyer la
@@ -84,6 +85,13 @@ class DuplicationDevisController extends Controller implements HasMiddleware
         }
         $adresseId = $adresseId === null ? null : (int) $adresseId;
 
+        // Autre client : le titre ne suit pas d'office. Il est imprimé sur le devis et peut nommer le premier client.
+        if ($autreClient && trim((string) ($donnees['titre'] ?? '')) === '') {
+            throw ValidationException::withMessages([
+                'titre' => 'Donnez un titre à la copie : pour un autre client, le titre du devis d\'origine n\'est pas repris.',
+            ]);
+        }
+
         if (! $request->boolean('confirmation')) {
             $doublons = $service->doublons($source, $request->user(), $clientId, $adresseId);
             if ($doublons->isNotEmpty()) {
@@ -115,6 +123,10 @@ class DuplicationDevisController extends Controller implements HasMiddleware
             'duplique_de' => ['id' => $source->getKey(), 'numero' => $source->numero],
             // Faux quand la copie est faite pour un autre client : les notes n'ont pas suivi.
             'notes_recopiees' => ! $autreClient,
+            // Le contenu copié peut lui aussi nommer le premier client : l'écran affiche ce rappel.
+            'avertissement' => $autreClient
+                ? 'Copie faite pour un autre client : relisez les libellés, les emplacements et les descriptifs avant d\'envoyer.'
+                : null,
         ], VersionsDevis::pour($copie, $request->user())), 201);
     }
 }

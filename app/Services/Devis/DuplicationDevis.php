@@ -21,6 +21,7 @@ use Illuminate\Validation\ValidationException;
  * Les notes du devis ne sont recopiées que si le client reste le même
  * (décision du 2 décembre 2026) : pour un autre client, elles sont laissées
  * vides, car elles peuvent contenir des informations sur le premier client.
+ * Pour la même raison, le contrôleur exige alors un nouveau titre.
  *
  * Alerte de doublon : si un devis encore ouvert a le même client, le même
  * chantier et le même montant, la copie attend une confirmation.
