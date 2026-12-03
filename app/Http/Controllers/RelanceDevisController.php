@@ -35,15 +35,17 @@ class RelanceDevisController extends Controller implements HasMiddleware
     /**
      * POST /api/devis/{devis}/relancer
      *
-     * Corps : `note` (facultatif, 500 caractères au plus) --- comment la
-     * relance a été faite ; gardée dans le journal.
+     * Corps : `note` (500 caractères au plus) --- comment la relance a été
+     * faite ; gardée dans le journal. Facultative, sauf si le client ou le
+     * contact a demandé à ne plus être démarché : la note est alors
+     * obligatoire et dit pourquoi il est relancé (décision du 3 décembre 2026).
      *
      * @param Request $request
      * @param ChangementStatutDevis $changement
      * @param int $devis
      * @return JsonResponse
      *
-     * @throws ValidationException Si le devis ne peut pas (ou plus) être relancé.
+     * @throws ValidationException Si le devis ne peut pas (ou plus) être relancé, ou si la note obligatoire manque.
      */
     public function store(Request $request, ChangementStatutDevis $changement, int $devis): JsonResponse
     {
@@ -63,6 +65,12 @@ class RelanceDevisController extends Controller implements HasMiddleware
 
         $client = $fiche->client()->first();
         $bloquee = $client !== null && $client->prospectionBloquee(AutomatisationsDevis::affaireDe($fiche)?->contact);
+
+        if ($bloquee && trim((string) ($donnees['note'] ?? '')) === '') {
+            throw ValidationException::withMessages([
+                'note' => 'Ce client (ou son contact) a demandé à ne plus être démarché. Indiquez pourquoi vous le relancez (par exemple : il a demandé à être rappelé).',
+            ]);
+        }
 
         $changement->appliquer($fiche, $vers, $request->user(), ['motif' => $donnees['note'] ?? null]);
         $fiche->refresh();

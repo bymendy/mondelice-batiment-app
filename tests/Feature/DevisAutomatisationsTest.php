@@ -310,10 +310,19 @@ class DevisAutomatisationsTest extends TestCase
         $this->agirEn($voisin)->postJson("/api/devis/{$devis->id}/relancer")->assertNotFound();
         $this->assertSame('envoye', $this->relire($devis)->statut);
 
-        // Un client « ne plus démarcher » : la relance reste possible, avec un avertissement.
+        // Un client « ne plus démarcher » : la relance reste possible, mais la note est obligatoire.
         $bloque = $this->devis(['statut' => 'envoye', 'envoye_le' => now()->subDays(4)], null, null, ['ne_plus_demarcher_le' => '2026-11-15']);
-        $reponse = $this->agirEn($this->commercial)->postJson("/api/devis/{$bloque->id}/relancer")->assertOk();
+        $this->agirEn($this->commercial)->postJson("/api/devis/{$bloque->id}/relancer")
+            ->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->agirEn($this->commercial)->postJson("/api/devis/{$bloque->id}/relancer", ['note' => '   '])
+            ->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->assertSame('envoye', $this->relire($bloque)->statut);
+
+        $reponse = $this->agirEn($this->commercial)->postJson("/api/devis/{$bloque->id}/relancer", ['note' => 'Le client a demandé à être rappelé.'])->assertOk();
+        $this->assertSame('relance_1', $reponse->json('statut'));
         $this->assertNotNull($reponse->json('avertissement'));
+        $entree = $this->chez(fn () => Activity::query()->where('event', 'statut')->where('subject_id', $bloque->id)->where('properties->vers', 'relance_1')->firstOrFail());
+        $this->assertSame('Le client a demandé à être rappelé.', $entree->properties['motif']);
         $this->assertTrue($reponse->json('relance.exclue'));
         $this->assertFalse($reponse->json('relance.a_relancer'));
     }
