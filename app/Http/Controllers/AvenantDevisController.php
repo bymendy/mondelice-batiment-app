@@ -23,6 +23,11 @@ use Illuminate\Validation\ValidationException;
  *  - Numéro : `<numéro du devis d'origine>-A<rang>`. Le rang est donné à la
  *    création et n'est jamais réutilisé. Plusieurs avenants peuvent coexister.
  *  - L'avenant ne crée pas d'affaire et ne déplace pas celle du devis d'origine.
+ *  - Décisions du 3 décembre 2026 : l'avenant peut reprendre le contenu d'un
+ *    autre avenant du même devis d'origine (`copier_avenant_id`). Il reste
+ *    rattaché au devis d'origine ; l'avenant copié n'est jamais modifié. Si
+ *    celui-ci est encore en cours, une confirmation est demandée (409) : les
+ *    deux pourraient être acceptés et s'ajouter tous les deux au marché.
  * Il suit ensuite le cycle de vie et les contrôles d'un devis.
  */
 class AvenantDevisController extends Controller implements HasMiddleware
@@ -36,7 +41,8 @@ class AvenantDevisController extends Controller implements HasMiddleware
     }
 
     /**
-     * @param Request $request Champs facultatifs : `titre`, `notes`, `validite_jours`.
+     * @param Request $request Champs facultatifs : `titre`, `notes`, `validite_jours`,
+     *                         `copier_avenant_id` (avenant du même devis à recopier), `confirmation`.
      * @param int $devis Le devis d'origine.
      * @return JsonResponse
      *
@@ -61,10 +67,45 @@ class AvenantDevisController extends Controller implements HasMiddleware
             'titre' => ['sometimes', 'nullable', 'string', 'max:200'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'validite_jours' => ['sometimes', 'integer', 'between:1,365'],
+            'copier_avenant_id' => ['sometimes', 'nullable', 'integer'],
+            'confirmation' => ['sometimes', 'boolean'],
         ]);
         $auteur = $request->user();
 
-        $avenant = DB::transaction(function () use ($origine, $donnees, $auteur): Devis {
+        // Avenant à recopier : un avenant du même devis d'origine, visible de l'utilisateur.
+        $source = null;
+        if (! empty($donnees['copier_avenant_id'])) {
+            $source = AccesDevis::visibles($auteur)
+                ->where('devis_parent_id', $origine->getKey())
+                ->find((int) $donnees['copier_avenant_id']);
+
+            if ($source === null) {
+                throw ValidationException::withMessages([
+                    'copier_avenant_id' => 'Cet avenant est introuvable parmi les avenants de ce devis.',
+                ]);
+            }
+
+            $enCours = in_array((string) $source->statut, array_merge(StatutsDevis::BROUILLON, StatutsDevis::ENVOYE), true);
+            if ($enCours && ! $request->boolean('confirmation')) {
+                return response()->json([
+                    'message' => sprintf(
+                        'L\'avenant %s est encore en cours. Si les deux avenants sont acceptés, ils s\'ajouteront tous les deux au montant du marché. Confirmez pour créer la copie.',
+                        $source->numero
+                    ),
+                    'confirmation_requise' => true,
+                    'avenant' => [
+                        'id' => $source->getKey(),
+                        'numero' => $source->numero,
+                        'titre' => $source->titre,
+                        'statut' => (string) $source->statut,
+                        'statut_libelle' => StatutsDevis::libelle((string) $source->statut),
+                        'total_ht' => (float) $source->total_ht,
+                    ],
+                ], 409);
+            }
+        }
+
+        $avenant = DB::transaction(function () use ($origine, $donnees, $auteur, $source): Devis {
             // Un seul rang à la fois par devis d'origine, même si deux demandes arrivent ensemble.
             DB::select('select pg_advisory_xact_lock(hashtext(?))', [$origine->tenant_id . '|avenants|' . $origine->getKey()]);
 
@@ -79,8 +120,9 @@ class AvenantDevisController extends Controller implements HasMiddleware
                 'portee' => $origine->portee,
                 'auteur_id' => $auteur->getKey(),
                 'date_devis' => now()->toDateString(),
-                'validite_jours' => $donnees['validite_jours'] ?? 30,
-                'notes' => $donnees['notes'] ?? null,
+                'validite_jours' => $donnees['validite_jours'] ?? ($source?->validite_jours ?: 30),
+                // Même client, même chantier : les notes de l'avenant copié suivent, sauf si d'autres sont saisies.
+                'notes' => array_key_exists('notes', $donnees) ? $donnees['notes'] : $source?->notes,
             ]);
             $avenant->date_expiration = $avenant->date_devis->copy()->addDays($avenant->validite_jours);
             $avenant->forceFill([
@@ -89,7 +131,14 @@ class AvenantDevisController extends Controller implements HasMiddleware
                 'numero' => $reference . '-A' . $rang,
             ]);
             $avenant->save();
-            app(\App\Services\Devis\ParametresDevis::class)->creer($avenant);
+
+            if ($source === null) {
+                app(\App\Services\Devis\ParametresDevis::class)->creer($avenant);
+            } else {
+                // Copie indépendante : paramètres, lots, lignes, sous-détails et remises, sans lien entre les lignes.
+                app(\App\Services\Devis\VersionsDevis::class)->copierContenu($source, $avenant, false);
+                $avenant->recalculerTotaux();
+            }
 
             return $avenant;
         });
@@ -98,8 +147,16 @@ class AvenantDevisController extends Controller implements HasMiddleware
             ->performedOn($avenant)
             ->causedBy($auteur)
             ->event('created')
-            ->withProperties(['devis_origine_id' => $origine->getKey(), 'devis_origine' => $origine->numero, 'rang' => $avenant->rang_avenant])
-            ->log(sprintf('Avenant %s créé sur le devis %s.', $avenant->numero, $origine->numero));
+            ->withProperties(array_filter([
+                'devis_origine_id' => $origine->getKey(),
+                'devis_origine' => $origine->numero,
+                'rang' => $avenant->rang_avenant,
+                'copie_de' => $source?->getKey(),
+                'numero_copie' => $source?->numero,
+            ], fn ($valeur): bool => $valeur !== null))
+            ->log($source === null
+                ? sprintf('Avenant %s créé sur le devis %s.', $avenant->numero, $origine->numero)
+                : sprintf('Avenant %s créé sur le devis %s, à partir de l\'avenant %s.', $avenant->numero, $origine->numero, $source->numero));
 
         $avenant->refresh();
 
@@ -112,6 +169,7 @@ class AvenantDevisController extends Controller implements HasMiddleware
                 'titre' => $origine->titre,
                 'statut' => (string) $origine->statut,
             ],
+            'copie_de' => $source === null ? null : ['id' => $source->getKey(), 'numero' => $source->numero],
         ]), 201);
     }
 }
