@@ -298,3 +298,17 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
 Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('devis/{devis}/relancer', [\App\Http\Controllers\RelanceDevisController::class, 'store'])->whereNumber('devis');
 });
+
+/**
+ * Lot P1 : profil de l'entreprise (coordonnées, mentions légales, assurances,
+ * conditions de règlement). Lecture pour tout utilisateur connecté ;
+ * écriture avec parametres.gerer (contrôlée dans les contrôleurs).
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('entreprise', [\App\Http\Controllers\EntrepriseController::class, 'show']);
+    Route::put('entreprise', [\App\Http\Controllers\EntrepriseController::class, 'update']);
+    Route::put('entreprise/conditions-reglement', [\App\Http\Controllers\EntrepriseController::class, 'conditions']);
+    Route::post('entreprise/assurances', [\App\Http\Controllers\AssuranceController::class, 'store']);
+    Route::put('entreprise/assurances/{assurance}', [\App\Http\Controllers\AssuranceController::class, 'update'])->whereNumber('assurance');
+    Route::delete('entreprise/assurances/{assurance}', [\App\Http\Controllers\AssuranceController::class, 'destroy'])->whereNumber('assurance');
+});
