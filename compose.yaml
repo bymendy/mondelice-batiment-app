@@ -64,6 +64,11 @@ services:
                 - ping
             retries: 3
             timeout: 5s
+    gotenberg:
+        image: 'gotenberg/gotenberg:8'
+        restart: unless-stopped
+        networks:
+            - sail
 networks:
     sail:
         driver: bridge

@@ -312,3 +312,15 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::put('entreprise/assurances/{assurance}', [\App\Http\Controllers\AssuranceController::class, 'update'])->whereNumber('assurance');
     Route::delete('entreprise/assurances/{assurance}', [\App\Http\Controllers\AssuranceController::class, 'destroy'])->whereNumber('assurance');
 });
+
+/**
+ * Lot P2 : PDF du devis (devis.voir, contrôlée dans le contrôleur) et logo de
+ * l'entreprise (lecture pour tout utilisateur connecté ; envoi et suppression
+ * avec parametres.gerer, contrôlée dans le contrôleur).
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('devis/{devis}/pdf', [\App\Http\Controllers\DevisPdfController::class, 'show'])->whereNumber('devis');
+    Route::get('entreprise/logo', [\App\Http\Controllers\LogoEntrepriseController::class, 'show']);
+    Route::post('entreprise/logo', [\App\Http\Controllers\LogoEntrepriseController::class, 'store']);
+    Route::delete('entreprise/logo', [\App\Http\Controllers\LogoEntrepriseController::class, 'destroy']);
+});
