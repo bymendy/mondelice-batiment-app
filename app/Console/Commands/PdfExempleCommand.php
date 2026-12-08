@@ -72,6 +72,7 @@ class PdfExempleCommand extends Command
     {
         return (new ConditionsReglement())->forceFill([
             'modes' => ['virement', 'cheque'], 'ordre_cheque' => 'Dupont Rénovation', 'delai_jours' => 30,
+            'iban' => 'FR7630006000011234567890189', 'bic' => 'DEMOFRPPXXX',
             'type_delai' => 'net', 'taux_penalites' => 12, 'indemnite_recouvrement' => 40, 'acompte_pct' => 30,
         ]);
     }

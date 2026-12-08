@@ -165,7 +165,7 @@ class DevisPdfTest extends TestCase
         $this->assertStringContainsString('<div class="filigrane">', $page);
     }
 
-    public function test_le_pdf_n_imprime_ni_revient_ni_notes_ni_iban(): void
+    public function test_le_pdf_n_imprime_ni_revient_ni_notes(): void
     {
         $this->moteurDisponible();
         $this->profilComplet();
@@ -175,9 +175,37 @@ class DevisPdfTest extends TestCase
         $this->agirEn($this->direction)->get("/api/devis/{$devis['id']}/pdf")->assertOk();
         $page = $this->pageEnvoyee();
 
-        foreach (['312,34', '41,17', '312.34', '41.17', 'Note interne', self::IBAN, '0189', 'marge', 'Marge', 'revient'] as $interdit) {
+        foreach (['312,34', '41,17', '312.34', '41.17', 'Note interne', 'marge', 'Marge', 'revient'] as $interdit) {
             $this->assertStringNotContainsString($interdit, $page);
         }
+    }
+
+    public function test_l_iban_s_imprime_pour_un_acompte_par_virement_seulement(): void
+    {
+        $this->moteurDisponible();
+        $this->profilComplet();
+        $devis = $this->devisComplet();
+        $iban = 'FR76 3000 6000 0112 3456 7890 189';
+        $regler = fn (array $champs) => $this->chez(fn () => \App\Models\ConditionsReglement::query()->firstOrFail()->forceFill($champs)->save());
+
+        // Virement accepté et acompte demandé : l'IBAN est imprimé, par groupes de quatre.
+        $this->agirEn($this->commercial)->get("/api/devis/{$devis['id']}/pdf")->assertOk();
+        $this->assertStringContainsString('IBAN ' . $iban . '.', $this->pageEnvoyee());
+
+        // Avec un BIC.
+        $regler(['bic' => 'DEMOFRPPXXX']);
+        $this->agirEn($this->commercial)->get("/api/devis/{$devis['id']}/pdf")->assertOk();
+        $this->assertStringContainsString('IBAN ' . $iban . ', BIC DEMOFRPPXXX.', $this->pageEnvoyee());
+
+        // Sans acompte : pas d'IBAN.
+        $regler(['acompte_pct' => null]);
+        $this->agirEn($this->commercial)->get("/api/devis/{$devis['id']}/pdf")->assertOk();
+        $this->assertStringNotContainsString('IBAN', $this->pageEnvoyee());
+
+        // Acompte, mais virement non accepté : pas d'IBAN.
+        $regler(['acompte_pct' => 30, 'modes' => ['cheque']]);
+        $this->agirEn($this->commercial)->get("/api/devis/{$devis['id']}/pdf")->assertOk();
+        $this->assertStringNotContainsString('IBAN', $this->pageEnvoyee());
     }
 
     public function test_un_devis_envoye_ne_porte_plus_la_marque_brouillon(): void

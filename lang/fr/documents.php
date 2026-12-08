@@ -70,6 +70,8 @@ return [
         'mode_especes' => 'espèces',
         'ordre_cheque' => 'Chèques à l\'ordre de :ordre.',
         'acompte' => 'Acompte de :pct à la commande.',
+        'virement' => 'Virement sur le compte : IBAN :iban.',
+        'virement_bic' => 'Virement sur le compte : IBAN :iban, BIC :bic.',
         'delai_net' => 'Solde payable à :jours jours.',
         'delai_fin_de_mois' => 'Solde payable à :jours jours fin de mois.',
         'delai_reception' => 'Solde payable à réception de la facture.',

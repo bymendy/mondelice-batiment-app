@@ -26,7 +26,8 @@ use Illuminate\Support\Collection;
  * montants et les dates passent par FormatDocument. La page ne calcule rien.
  *
  * Jamais imprimés : prix de revient, marges, sous-détail, prix d'achat, notes
- * internes. L'IBAN non plus : il figurera sur les factures.
+ * internes. L'IBAN n'est imprimé que si l'entreprise accepte le virement et
+ * demande un acompte à la commande (décision du 8 décembre 2026).
  *
  * Un profil d'entreprise incomplet n'empêche pas de produire le PDF : les
  * mentions qui manquent ne sont simplement pas écrites (le blocage viendra
@@ -417,6 +418,13 @@ final class DocumentDevis
         }
         if ($c->acompte_pct !== null && (float) $c->acompte_pct > 0) {
             $reglement[] = $this->t('mentions.acompte', ['pct' => $this->format->pourcentage($c->acompte_pct)]);
+        }
+        // L'IBAN sert à payer l'acompte par virement : sans virement ou sans acompte, il n'est pas imprimé.
+        if (in_array('virement', $c->modes ?? [], true) && $c->acompte_pct !== null && (float) $c->acompte_pct > 0 && trim((string) $c->iban) !== '') {
+            $reglement[] = $this->t(trim((string) $c->bic) !== '' ? 'mentions.virement_bic' : 'mentions.virement', [
+                'iban' => trim(chunk_split(strtoupper((string) preg_replace('/\s+/', '', (string) $c->iban)), 4, ' ')),
+                'bic' => trim((string) $c->bic),
+            ]);
         }
         if ($c->delai_jours !== null) {
             $reglement[] = $c->delai_jours === 0
