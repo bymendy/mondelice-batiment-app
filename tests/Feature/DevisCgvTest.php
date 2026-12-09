@@ -155,7 +155,7 @@ class DevisCgvTest extends TestCase
         // Rien n'est encore réglé : ces valeurs manquent. La validité de l'offre vient du devis : elle ne manque pas.
         $manquantes = $reponse->json('variables_manquantes');
         foreach (['indice_revision', 'delai_paiement_acompte', 'majoration_impaye_pct', 'tribunal_competent',
-            'indemnite_annulation_pct', 'mediateur_consommation', 'tarif_regie'] as $attendue) {
+            'indemnite_annulation_pct', 'tarif_regie'] as $attendue) {
             $this->assertContains($attendue, $manquantes);
         }
         $this->assertNotContains('validite_offre', $manquantes);
@@ -175,7 +175,9 @@ class DevisCgvTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('majoration_impaye_pct');
 
         $fiche = $this->agirEn($this->commercial)->getJson('/api/entreprise/cgv')->assertOk();
-        $this->assertSame(['mediateur_consommation'], $fiche->json('variables_manquantes'));
+        // La médiation n'est plus dans le modèle : sa mention est imprimée automatiquement sur le devis.
+        $this->assertSame([], $fiche->json('variables_manquantes'));
+        $this->assertNotContains('mediateur_consommation', Cgv::variablesDe(Cgv::modele('fr')));
         $valeurs = collect($fiche->json('variables'))->pluck('valeur', 'nom');
         $this->assertSame('45 jours fin de mois', $valeurs['delai_paiement_situations']);
         $this->assertSame('14 jours', $valeurs['delai_retractation_jours']);
@@ -256,6 +258,45 @@ class DevisCgvTest extends TestCase
         $page = $this->page($particulier);
         $this->assertStringContainsString('Version 2', $page);
         $this->assertStringContainsString('Nouveau texte pour tous.', $page);
+    }
+
+    public function test_les_articles_sont_renumerotes_a_l_impression(): void
+    {
+        $clauses = [
+            ['titre' => 'I. Paiement', 'texte' => 'I.1 Acompte à la commande.', 'public' => 'tous'],
+            ['titre' => 'II. Tribunal', 'texte' => 'II.1 Texte du professionnel.', 'public' => 'professionnel'],
+            ['titre' => 'III. Annulation', 'texte' => 'III.1 Voir article I et article III, puis article L.221-18.', 'public' => 'tous'],
+            ['titre' => null, 'texte' => 'III.2 Suite.', 'public' => 'tous'],
+            ['titre' => 'Clause libre', 'texte' => 'Sans numéro.', 'public' => 'tous'],
+        ];
+        $this->cgv($clauses)->assertOk();
+
+        // Particulier : l'article II n'est pas imprimé, l'article III devient II (titre, paragraphes, renvois).
+        $page = $this->page($this->devis());
+        foreach (['<h3>I. Paiement</h3>', 'I.1 Acompte à la commande.', '<h3>II. Annulation</h3>',
+            'II.1 Voir article I et article II, puis article L.221-18.', 'II.2 Suite.', '<h3>Clause libre</h3>'] as $attendu) {
+            $this->assertStringContainsString($attendu, $page);
+        }
+        $this->assertStringNotContainsString('III.', $page);
+        $this->assertStringNotContainsString('Tribunal', $page);
+
+        // Professionnel : tous les articles sont imprimés, rien ne bouge.
+        $page = $this->page($this->devis($this->societe()));
+        foreach (['<h3>II. Tribunal</h3>', '<h3>III. Annulation</h3>', 'III.1 Voir article I et article III, puis article L.221-18.', 'III.2 Suite.'] as $attendu) {
+            $this->assertStringContainsString($attendu, $page);
+        }
+
+        // Le texte enregistré ne change pas.
+        $this->agirEn($this->commercial)->getJson('/api/entreprise/cgv')->assertOk()->assertJsonPath('clauses.2.titre', 'III. Annulation');
+
+        // Des titres qui ne forment pas la suite I, II, III... sont imprimés tels quels.
+        $this->cgv([
+            ['titre' => 'C. Divers', 'texte' => 'Texte C.', 'public' => 'tous'],
+            ['titre' => 'D. Fin', 'texte' => 'Texte D.', 'public' => 'tous'],
+        ])->assertOk();
+        $page = $this->page($this->devis());
+        $this->assertStringContainsString('<h3>C. Divers</h3>', $page);
+        $this->assertStringContainsString('<h3>D. Fin</h3>', $page);
     }
 
     public function test_l_acompte_se_regle_par_devis(): void

@@ -10,6 +10,9 @@
  * entreprise qui le charge doit le faire relire avant de s'en servir.
  *
  * Chaque clause : titre (facultatif), texte, public (tous, particulier, professionnel).
+ *
+ * La médiation de la consommation n'est pas dans ce texte : sa mention est
+ * imprimée automatiquement sur le devis d'un client particulier.
  */
 return [
     ['titre' => 'I. Introduction', 'texte' => 'Sauf convention spécifique écrite, toute acceptation de devis entraîne de plein droit, de la part du client, l\'adhésion aux conditions ci-après et, pour tout ce qui n\'est pas contraire aux conditions générales, à la norme NF P 03-001 définissant les droits et obligations de chaque partie d\'un marché privé.', 'public' => 'tous'],
@@ -38,5 +41,4 @@ return [
     ['titre' => null, 'texte' => '6. Annulation après le délai de rétractation. En dehors d\'une rétractation valable, toute annulation du devis ou du contrat par le client constitue une inexécution contractuelle. Sauf disposition contraire du devis, le client doit une indemnité forfaitaire de {{indemnite_annulation_pct}} du montant TTC, à titre de clause pénale, sans préjudice du remboursement des matériaux spécialement commandés, des fournitures non retournables, des frais d\'études, de métrés, d\'implantation, de réservation de planning ou de sous-traitance déjà engagés et, plus généralement, de tout préjudice supérieur dûment justifié.', 'public' => 'tous'],
     ['titre' => null, 'texte' => '7. Clause pénale — pouvoir du juge. Conformément à l\'article 1231-5 du Code civil, le juge peut, même d\'office, modérer ou augmenter la pénalité si elle est manifestement excessive ou dérisoire.', 'public' => 'tous'],
     ['titre' => null, 'texte' => '8. Dispositions protectrices du consommateur. Cette clause ne prive pas le client consommateur des dispositions d\'ordre public du Code de la consommation. Toute stipulation contraire aux règles impératives sur la rétractation ou créant un déséquilibre significatif est réputée non écrite.', 'public' => 'particulier'],
-    ['titre' => 'Médiation de la consommation', 'texte' => 'En cas de litige, le client consommateur peut recourir gratuitement au médiateur de la consommation : {{mediateur_consommation}}.', 'public' => 'particulier'],
 ];
