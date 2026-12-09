@@ -2,6 +2,7 @@
 
 namespace App\Services\Entreprise;
 
+use App\Support\ImageEnvoyee;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -11,9 +12,7 @@ use Illuminate\Validation\ValidationException;
  *
  *  - PNG ou JPEG seulement, 2 Mo au plus. Le SVG est refusé : il peut
  *    contenir du code.
- *  - L'image est toujours recréée avant d'être rangée : ses données cachées
- *    (auteur, lieu, appareil) disparaissent, et un fichier qui n'est pas une
- *    vraie image est refusé.
+ *  - L'image est toujours recréée avant d'être rangée (voir ImageEnvoyee).
  *  - Elle est rangée sur le disque de fichiers de l'application
  *    (`FILESYSTEM_DISK`), dans un dossier propre à l'entreprise : rien
  *    d'important ne dépend du disque du serveur.
@@ -21,19 +20,12 @@ use Illuminate\Validation\ValidationException;
 final class LogoEntreprise
 {
     /** Taille maximale du fichier envoyé, en kilo-octets. */
-    public const POIDS_MAX_KO = 2048;
+    public const POIDS_MAX_KO = ImageEnvoyee::POIDS_MAX_KO;
 
     /** Au-delà, l'image est réduite (largeur et hauteur, en pixels). */
     public const LARGEUR_MAX = 1200;
 
     public const HAUTEUR_MAX = 600;
-
-    /**
-     * Types acceptés : extension de rangement => type MIME.
-     *
-     * @var array<string, string>
-     */
-    private const TYPES = ['png' => 'image/png', 'jpg' => 'image/jpeg'];
 
     /**
      * @param string $extension png ou jpg.
@@ -52,7 +44,7 @@ final class LogoEntreprise
      */
     public static function lire(): ?array
     {
-        foreach (self::TYPES as $extension => $mime) {
+        foreach (ImageEnvoyee::TYPES as $extension => $mime) {
             $contenu = Storage::disk()->get(self::chemin($extension));
             if (is_string($contenu) && $contenu !== '') {
                 return ['contenu' => $contenu, 'mime' => $mime];
@@ -82,50 +74,12 @@ final class LogoEntreprise
      */
     public static function enregistrer(UploadedFile $fichier): array
     {
-        $refus = ValidationException::withMessages(['logo' => 'Ce fichier n\'est pas une image PNG ou JPEG lisible.']);
-
-        $brut = (string) file_get_contents($fichier->getRealPath());
-        $infos = @getimagesizefromstring($brut);
-        $extension = match ($infos[2] ?? null) {
-            IMAGETYPE_PNG => 'png',
-            IMAGETYPE_JPEG => 'jpg',
-            default => throw $refus,
-        };
-
-        $image = @imagecreatefromstring($brut);
-        if ($image === false) {
-            throw $refus;
-        }
-
-        $largeur = imagesx($image);
-        $hauteur = imagesy($image);
-        $rapport = min(1, self::LARGEUR_MAX / $largeur, self::HAUTEUR_MAX / $hauteur);
-        $nouvelleLargeur = max(1, (int) round($largeur * $rapport));
-        $nouvelleHauteur = max(1, (int) round($hauteur * $rapport));
-
-        // L'image est toujours redessinée : seuls les points de l'image sont gardés.
-        $copie = imagecreatetruecolor($nouvelleLargeur, $nouvelleHauteur);
-        if ($extension === 'png') {
-            imagealphablending($copie, false);
-            imagesavealpha($copie, true);
-            imagefill($copie, 0, 0, imagecolorallocatealpha($copie, 255, 255, 255, 127));
-        } else {
-            imagefill($copie, 0, 0, imagecolorallocate($copie, 255, 255, 255));
-        }
-        imagecopyresampled($copie, $image, 0, 0, 0, 0, $nouvelleLargeur, $nouvelleHauteur, $largeur, $hauteur);
-
-        ob_start();
-        $extension === 'png' ? imagepng($copie, null, 6) : imagejpeg($copie, null, 88);
-        $contenu = (string) ob_get_clean();
-
-        if ($contenu === '') {
-            throw $refus;
-        }
+        $image = ImageEnvoyee::recreer($fichier, self::LARGEUR_MAX, self::HAUTEUR_MAX, 'logo');
 
         self::supprimer();
-        Storage::disk()->put(self::chemin($extension), $contenu);
+        Storage::disk()->put(self::chemin($image['extension']), $image['contenu']);
 
-        return ['mime' => self::TYPES[$extension], 'largeur' => $nouvelleLargeur, 'hauteur' => $nouvelleHauteur, 'poids' => strlen($contenu)];
+        return ['mime' => $image['mime'], 'largeur' => $image['largeur'], 'hauteur' => $image['hauteur'], 'poids' => strlen($image['contenu'])];
     }
 
     /**
@@ -134,7 +88,7 @@ final class LogoEntreprise
     public static function supprimer(): bool
     {
         $retire = false;
-        foreach (array_keys(self::TYPES) as $extension) {
+        foreach (array_keys(ImageEnvoyee::TYPES) as $extension) {
             if (Storage::disk()->exists(self::chemin($extension))) {
                 Storage::disk()->delete(self::chemin($extension));
                 $retire = true;

@@ -303,6 +303,17 @@ class VersionsDevis
      */
     public function copierContenu(Devis $source, Devis $cible, bool $lier = true): void
     {
+        // Lot P3a : textes du document. Le commentaire au client ne suit pas vers un autre client.
+        $cible->forceFill([
+            'commentaire_client' => (int) $source->client_id === (int) $cible->client_id ? $source->commentaire_client : null,
+            'engagements_visible' => $source->engagements_visible ?? true,
+            'mentions_libres_visible' => $source->mentions_libres_visible ?? true,
+            'dechets_quantite' => $source->dechets_quantite,
+            'dechets_unite' => $source->dechets_unite,
+            'dechets_cout_ht' => $source->dechets_cout_ht,
+            'dechets_texte' => $source->dechets_texte,
+        ])->save();
+
         $parametres = DevisParametres::query()->where('devis_id', $source->getKey())->first();
         if ($parametres === null) {
             // Ancien devis sans paramètres propres : la version prend ceux de l'entreprise.

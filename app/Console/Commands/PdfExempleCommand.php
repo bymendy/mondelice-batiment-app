@@ -35,7 +35,14 @@ class PdfExempleCommand extends Command
      */
     public function handle(): int
     {
-        $document = new DocumentDevis($this->entreprise(), $this->conditions(), collect([$this->assurance()]), $this->logo());
+        $document = new DocumentDevis($this->entreprise(), $this->conditions(), collect([$this->assurance()]), $this->logo(), [
+            'engagements' => ['contenu' => "Un interlocuteur unique du premier rendez-vous à la réception des travaux.\nUn chantier nettoyé chaque soir.\nDes délais annoncés et tenus.", 'position' => 'fin'],
+            'mentions_libres' => ['contenu' => 'Les travaux commencent dans les quatre semaines qui suivent la réception de l\'acompte.', 'position' => 'fin'],
+            'dechets' => ['contenu' => 'Les déchets sont triés sur le chantier, puis déposés à la déchetterie professionnelle de Lyon 9e.', 'position' => 'fin'],
+        ], [
+            ['nom' => 'Qualibat', 'numero' => 'E-123456', 'visuel' => null],
+            ['nom' => 'RGE', 'numero' => null, 'visuel' => $this->logo()],
+        ]);
         $pages = $document->pages($this->devis(max(1, (int) $this->option('lignes'))));
 
         $moteur = app()->bound(MoteurPdf::class) ? app(MoteurPdf::class) : new MoteurGotenberg();
@@ -63,6 +70,7 @@ class PdfExempleCommand extends Command
             'raison_sociale' => 'Dupont Rénovation', 'forme_juridique' => 'SARL', 'capital' => 10000,
             'adresse' => '12 rue des Lilas', 'code_postal' => '75011', 'ville' => 'Paris',
             'telephone' => '01 02 03 04 05', 'email' => 'contact@dupont-renovation.test',
+            'mediateur_nom' => 'Médiateur du Bâtiment (exemple)', 'mediateur_site' => 'mediateur.exemple.test',
             'identifiant' => '73282932000074', 'registre' => 'RCS Paris 732 829 320', 'code_ape' => '4120A',
             'tva_intracom' => 'FR44732829320',
         ]);
@@ -132,6 +140,8 @@ class PdfExempleCommand extends Command
         $devis = (new Devis())->forceFill([
             'numero' => 'D-2026-0042', 'titre' => 'Rénovation de la salle de bain', 'statut' => 'en_preparation',
             'date_devis' => now()->toDateString(), 'date_expiration' => now()->addDays(30)->toDateString(), 'rang_version' => 2,
+            'commentaire_client' => "Madame Martin,\nvoici notre proposition pour votre salle de bain, comme convenu lors de notre visite.",
+            'dechets_quantite' => 2.5, 'dechets_unite' => 'm3', 'dechets_cout_ht' => 180,
         ]);
         $devis->setRelation('client', $client);
         $devis->setRelation('adresseChantier', $adresse(['type' => 'chantier', 'ligne1' => '24 chemin des Vignes', 'ligne2' => 'Bâtiment B', 'code_postal' => '69009', 'ville' => 'Lyon', 'pays' => 'France']));

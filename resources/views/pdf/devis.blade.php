@@ -32,6 +32,14 @@
     .partie-nom { font-weight: bold; font-size: 10.5pt; }
     .objet { margin-bottom: 10pt; }
     .objet strong { color: #1f3a5f; }
+    .commentaire { margin-bottom: 10pt; white-space: pre-line; }
+    .engagements { margin: 0 0 12pt 0; padding: 7pt 10pt; background: #eef2f7; border-left: 2.5pt solid #1f3a5f; break-inside: avoid; page-break-inside: avoid; }
+    .engagements.fin { margin-top: 12pt; margin-bottom: 0; }
+    .engagements p { margin: 0; white-space: pre-line; }
+    .labels { margin-top: 7pt; border-collapse: collapse; }
+    .labels td { padding: 0 10pt 0 0; vertical-align: middle; text-align: center; font-size: 7pt; color: #5a6573; }
+    .labels img { display: block; max-height: 34pt; max-width: 70pt; margin: 0 auto 1pt auto; }
+    .labels .label-nom { font-weight: bold; color: #1c2430; font-size: 7.5pt; }
     table.lignes { width: 100%; border-collapse: collapse; }
     table.lignes thead { display: table-header-group; }
     table.lignes th { background: #1f3a5f; color: #ffffff; font-size: 8pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4pt; padding: 5pt 6pt; text-align: right; white-space: nowrap; }
@@ -56,7 +64,7 @@
     table.totaux tr.acompte td { font-style: italic; }
     .mentions { margin-top: 12pt; }
     .mention { margin-bottom: 7pt; break-inside: avoid; page-break-inside: avoid; }
-    .mention p { margin: 0; font-size: 8.5pt; color: #3a4350; }
+    .mention p { margin: 0; font-size: 8.5pt; color: #3a4350; white-space: pre-line; }
     .accord { margin-top: 12pt; border: 0.6pt solid #1f3a5f; padding: 8pt 10pt; break-inside: avoid; page-break-inside: avoid; }
     .accord-titre { font-weight: bold; color: #1f3a5f; font-size: 10.5pt; }
     .accord-consigne { font-size: 8.5pt; color: #3a4350; margin-bottom: 8pt; }
@@ -79,6 +87,24 @@
             @foreach ($entreprise['lignes'] as $texte)
             <div class="discret">{{ $texte }}</div>
             @endforeach
+            @if (count($labels) > 0)
+            <table class="labels">
+                <tr>
+                    @foreach ($labels as $label)
+                    <td>
+                        @if ($label['visuel'])
+                        <img src="{{ $label['visuel'] }}" alt="{{ $label['nom'] }}">
+                        @else
+                        <div class="label-nom">{{ $label['nom'] }}</div>
+                        @endif
+                        @if ($label['numero'])
+                        <div>{{ str_replace(':numero', $label['numero'], $t['label_numero']) }}</div>
+                        @endif
+                    </td>
+                    @endforeach
+                </tr>
+            </table>
+            @endif
         </td>
         <td class="titre">
             <h1>{{ $titre }}</h1>
@@ -120,6 +146,17 @@
 
 @if ($objet !== '')
 <div class="objet"><span class="discret">{{ $t['objet'] }} :</span> <strong>{{ $objet }}</strong></div>
+@endif
+
+@if ($commentaire !== '')
+<div class="commentaire">{{ $commentaire }}</div>
+@endif
+
+@if ($engagements !== null && $engagements['position'] === 'debut')
+<div class="engagements">
+    <div class="etiquette">{{ $t['engagements'] }}</div>
+    <p>{{ $engagements['texte'] }}</p>
+</div>
 @endif
 
 @if (count($groupes) === 0)
@@ -205,6 +242,13 @@
         </td>
     </tr>
 </table>
+
+@if ($engagements !== null && $engagements['position'] === 'fin')
+<div class="engagements fin">
+    <div class="etiquette">{{ $t['engagements'] }}</div>
+    <p>{{ $engagements['texte'] }}</p>
+</div>
+@endif
 
 @if (count($mentions) > 0)
 <div class="mentions">

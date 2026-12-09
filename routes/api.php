@@ -324,3 +324,20 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('entreprise/logo', [\App\Http\Controllers\LogoEntrepriseController::class, 'store']);
     Route::delete('entreprise/logo', [\App\Http\Controllers\LogoEntrepriseController::class, 'destroy']);
 });
+
+/**
+ * Lot P3a : blocs de texte et labels de l'entreprise (lecture pour tout
+ * utilisateur connecté ; écriture avec parametres.gerer, contrôlée dans les
+ * contrôleurs) et textes d'un devis (devis.modifier).
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('entreprise/blocs-texte', [\App\Http\Controllers\BlocTexteController::class, 'show']);
+    Route::put('entreprise/blocs-texte', [\App\Http\Controllers\BlocTexteController::class, 'update']);
+    Route::get('entreprise/labels', [\App\Http\Controllers\LabelController::class, 'index']);
+    Route::post('entreprise/labels', [\App\Http\Controllers\LabelController::class, 'store']);
+    Route::put('entreprise/labels/{label}', [\App\Http\Controllers\LabelController::class, 'update'])->whereNumber('label');
+    Route::delete('entreprise/labels/{label}', [\App\Http\Controllers\LabelController::class, 'destroy'])->whereNumber('label');
+    Route::get('entreprise/labels/{label}/visuel', [\App\Http\Controllers\LabelController::class, 'visuel'])->whereNumber('label');
+    Route::post('entreprise/labels/{label}/visuel', [\App\Http\Controllers\LabelController::class, 'envoyerVisuel'])->whereNumber('label');
+    Route::put('devis/{devis}/textes', [\App\Http\Controllers\DevisTextesController::class, 'update'])->whereNumber('devis');
+});

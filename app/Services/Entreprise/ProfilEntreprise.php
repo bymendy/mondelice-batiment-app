@@ -115,6 +115,16 @@ final class ProfilEntreprise
             }
         }
 
+        // Lot P3a : un label expiré n'est plus imprimé sur les devis.
+        foreach (\App\Models\Label::query()->orderBy('id')->get() as $label) {
+            if ($label->expire()) {
+                $avertissements[] = [
+                    'code' => 'label_expire',
+                    'message' => sprintf('Le label %s a expiré le %s : il n\'est plus imprimé sur les devis.', $label->nom, $label->date_fin->format('d/m/Y')),
+                ];
+            }
+        }
+
         $plafond = self::PLAFONDS_DELAI[$conditions->type_delai] ?? null;
         if ($entreprise->pays === 'FR' && $plafond !== null && $conditions->delai_jours !== null && $conditions->delai_jours > $plafond) {
             $avertissements[] = [

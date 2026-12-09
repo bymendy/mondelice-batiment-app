@@ -13,6 +13,8 @@ use App\Models\LigneDevis;
 use App\Models\LotDevis;
 use App\Services\Devis\CalculTotauxDevis;
 use App\Services\Devis\StatutsDevis;
+use App\Services\Entreprise\BlocsTexte;
+use App\Services\Entreprise\LabelsEntreprise;
 use App\Services\Entreprise\LogoEntreprise;
 use App\Services\Entreprise\ProfilEntreprise;
 use App\Support\FormatDocument;
@@ -29,6 +31,10 @@ use Illuminate\Support\Collection;
  * internes. L'IBAN n'est imprimé que si l'entreprise accepte le virement et
  * demande un acompte à la commande (décision du 8 décembre 2026).
  *
+ * Lot P3a : commentaire au client, « Nos engagements », mentions libres,
+ * gestion des déchets, médiateur de la consommation (client particulier) et
+ * labels de l'entreprise. Un bloc vide n'est pas imprimé.
+ *
  * Un profil d'entreprise incomplet n'empêche pas de produire le PDF : les
  * mentions qui manquent ne sont simplement pas écrites (le blocage viendra
  * à l'envoi, lot P4).
@@ -44,12 +50,16 @@ final class DocumentDevis
      * @param ConditionsReglement $conditions
      * @param Collection<int, Assurance> $assurances
      * @param string|null $logo Logo prêt pour la page (« data:image/png;base64,... »).
+     * @param array<string, array{contenu: string, position: string}> $blocs Blocs de texte de l'entreprise, par type.
+     * @param list<array{nom: string, numero: string|null, visuel: string|null}> $labels Labels à imprimer.
      */
     public function __construct(
         private Entreprise $entreprise,
         private ConditionsReglement $conditions,
         private Collection $assurances,
         private ?string $logo = null,
+        private array $blocs = [],
+        private array $labels = [],
     ) {
         $this->format = FormatDocument::pour($entreprise);
         // Une langue sans fichier de traduction retombe sur le français.
@@ -64,7 +74,7 @@ final class DocumentDevis
      */
     public static function courant(): self
     {
-        return new self(ProfilEntreprise::entreprise(), ProfilEntreprise::conditions(), ProfilEntreprise::assurances(), LogoEntreprise::pourDocument());
+        return new self(ProfilEntreprise::entreprise(), ProfilEntreprise::conditions(), ProfilEntreprise::assurances(), LogoEntreprise::pourDocument(), BlocsTexte::tous(), LabelsEntreprise::pourDocument());
     }
 
     /**
@@ -121,12 +131,15 @@ final class DocumentDevis
             'date' => $this->format->date($devis->date_devis),
             'validite' => $this->format->date($devis->date_expiration),
             'objet' => (string) $devis->titre,
+            'commentaire' => trim((string) $devis->commentaire_client),
+            'engagements' => $this->engagements($devis),
+            'labels' => $this->labels,
             'client' => $this->blocClient($client),
             'chantier' => $this->blocChantier($devis, $client),
             'groupes' => $this->groupes($devis, $lignes, $detail),
             'avec_remise' => $lignes->contains(fn (LigneDevis $l): bool => (float) $l->remise_pct != 0.0),
             'totaux' => $this->totaux($detail),
-            'mentions' => $this->mentions($lignes, $client),
+            'mentions' => $this->mentions($lignes, $client, $devis),
             'pied' => $this->pied(),
         ];
     }
@@ -382,9 +395,10 @@ final class DocumentDevis
      *
      * @param Collection<int, LigneDevis> $lignes
      * @param Client|null $client
+     * @param Devis $devis
      * @return list<array{titre: string, textes: list<string>}>
      */
-    private function mentions(Collection $lignes, ?Client $client): array
+    private function mentions(Collection $lignes, ?Client $client, Devis $devis): array
     {
         $mentions = [];
 
@@ -444,7 +458,64 @@ final class DocumentDevis
             $mentions[] = ['titre' => $this->t('mentions.titre_reglement'), 'textes' => $reglement];
         }
 
+        // Gestion des déchets : quantité et coût du devis, puis le texte du devis ou, à défaut, celui de l'entreprise.
+        $dechets = [];
+        if ($devis->dechets_quantite !== null) {
+            $dechets[] = $this->t('mentions.dechets_quantite', [
+                'quantite' => $this->format->nombre($devis->dechets_quantite),
+                'unite' => $this->t('mentions.dechets_unite_' . ($devis->dechets_unite ?: 'm3')),
+            ]);
+        }
+        if ($devis->dechets_cout_ht !== null) {
+            $dechets[] = $this->t('mentions.dechets_cout', ['montant' => $this->format->montant($devis->dechets_cout_ht)]);
+        }
+        $texteDechets = trim((string) $devis->dechets_texte) !== '' ? trim((string) $devis->dechets_texte) : $this->bloc('dechets');
+        if ($texteDechets !== '') {
+            $dechets[] = $texteDechets;
+        }
+        if ($dechets !== []) {
+            $mentions[] = ['titre' => $this->t('mentions.titre_dechets'), 'textes' => $dechets];
+        }
+
+        // Médiateur de la consommation : pour un client particulier seulement.
+        $e = $this->entreprise;
+        if ($client !== null && $client->type === TypeClient::Particulier && trim((string) $e->mediateur_nom) !== '') {
+            $mentions[] = ['titre' => $this->t('mentions.titre_mediateur'), 'textes' => [
+                $this->t('mentions.mediateur', ['coordonnees' => implode(', ', $this->sansVides([$e->mediateur_nom, $e->mediateur_adresse, $e->mediateur_site]))]),
+            ]];
+        }
+
+        // Mentions libres de l'entreprise, si le devis les affiche.
+        if ($devis->mentions_libres_visible !== false && $this->bloc('mentions_libres') !== '') {
+            $mentions[] = ['titre' => $this->t('mentions.titre_libres'), 'textes' => [$this->bloc('mentions_libres')]];
+        }
+
         return $mentions;
+    }
+
+    /**
+     * @param string $type engagements, mentions_libres ou dechets.
+     * @return string Le texte du bloc de l'entreprise, vide s'il n'est pas écrit.
+     */
+    private function bloc(string $type): string
+    {
+        return trim((string) ($this->blocs[$type]['contenu'] ?? ''));
+    }
+
+    /**
+     * @param Devis $devis
+     * @return array{texte: string, position: string}|null « Nos engagements », ou rien si le bloc est vide ou masqué sur ce devis.
+     */
+    private function engagements(Devis $devis): ?array
+    {
+        if ($devis->engagements_visible === false || $this->bloc('engagements') === '') {
+            return null;
+        }
+
+        return [
+            'texte' => $this->bloc('engagements'),
+            'position' => ($this->blocs['engagements']['position'] ?? 'fin') === 'debut' ? 'debut' : 'fin',
+        ];
     }
 
     /**
