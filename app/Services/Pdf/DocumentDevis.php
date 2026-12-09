@@ -14,6 +14,7 @@ use App\Models\LotDevis;
 use App\Services\Devis\CalculTotauxDevis;
 use App\Services\Devis\StatutsDevis;
 use App\Services\Entreprise\BlocsTexte;
+use App\Services\Entreprise\Cgv;
 use App\Services\Entreprise\LabelsEntreprise;
 use App\Services\Entreprise\LogoEntreprise;
 use App\Services\Entreprise\ProfilEntreprise;
@@ -35,6 +36,10 @@ use Illuminate\Support\Collection;
  * gestion des déchets, médiateur de la consommation (client particulier) et
  * labels de l'entreprise. Un bloc vide n'est pas imprimé.
  *
+ * Lot P3b : l'acompte est celui du devis, à défaut celui de l'entreprise ;
+ * les conditions générales sont imprimées en annexe, sur une nouvelle page,
+ * avec les seules clauses qui visent le client du devis.
+ *
  * Un profil d'entreprise incomplet n'empêche pas de produire le PDF : les
  * mentions qui manquent ne sont simplement pas écrites (le blocage viendra
  * à l'envoi, lot P4).
@@ -52,6 +57,7 @@ final class DocumentDevis
      * @param string|null $logo Logo prêt pour la page (« data:image/png;base64,... »).
      * @param array<string, array{contenu: string, position: string}> $blocs Blocs de texte de l'entreprise, par type.
      * @param list<array{nom: string, numero: string|null, visuel: string|null}> $labels Labels à imprimer.
+     * @param array{version: int, clauses: array<int, array<string, mixed>>}|null $cgv Conditions générales en vigueur.
      */
     public function __construct(
         private Entreprise $entreprise,
@@ -60,6 +66,7 @@ final class DocumentDevis
         private ?string $logo = null,
         private array $blocs = [],
         private array $labels = [],
+        private ?array $cgv = null,
     ) {
         $this->format = FormatDocument::pour($entreprise);
         // Une langue sans fichier de traduction retombe sur le français.
@@ -74,7 +81,17 @@ final class DocumentDevis
      */
     public static function courant(): self
     {
-        return new self(ProfilEntreprise::entreprise(), ProfilEntreprise::conditions(), ProfilEntreprise::assurances(), LogoEntreprise::pourDocument(), BlocsTexte::tous(), LabelsEntreprise::pourDocument());
+        return new self(ProfilEntreprise::entreprise(), ProfilEntreprise::conditions(), ProfilEntreprise::assurances(), LogoEntreprise::pourDocument(), BlocsTexte::tous(), LabelsEntreprise::pourDocument(), self::cgvCourantes());
+    }
+
+    /**
+     * @return array{version: int, clauses: array<int, array<string, mixed>>}|null Rien si l'entreprise n'a pas de conditions générales.
+     */
+    private static function cgvCourantes(): ?array
+    {
+        $version = Cgv::courante();
+
+        return $version === null ? null : ['version' => $version->version, 'clauses' => $version->clauses ?? []];
     }
 
     /**
@@ -134,11 +151,12 @@ final class DocumentDevis
             'commentaire' => trim((string) $devis->commentaire_client),
             'engagements' => $this->engagements($devis),
             'labels' => $this->labels,
+            'cgv' => $this->annexeCgv($devis, $client),
             'client' => $this->blocClient($client),
             'chantier' => $this->blocChantier($devis, $client),
             'groupes' => $this->groupes($devis, $lignes, $detail),
             'avec_remise' => $lignes->contains(fn (LigneDevis $l): bool => (float) $l->remise_pct != 0.0),
-            'totaux' => $this->totaux($detail),
+            'totaux' => $this->totaux($detail, $devis),
             'mentions' => $this->mentions($lignes, $client, $devis),
             'pied' => $this->pied(),
         ];
@@ -351,9 +369,10 @@ final class DocumentDevis
 
     /**
      * @param array<string, mixed> $detail Résultat de CalculTotauxDevis.
+     * @param Devis $devis
      * @return array<string, mixed>
      */
-    private function totaux(array $detail): array
+    private function totaux(array $detail, Devis $devis): array
     {
         $avant = [];
         if ((float) $detail['total_remises'] != 0.0) {
@@ -371,10 +390,11 @@ final class DocumentDevis
         }
 
         $acompte = null;
-        if ($this->conditions->acompte_pct !== null && (float) $this->conditions->acompte_pct > 0 && (float) $detail['total_ttc'] > 0) {
+        $pct = $this->acompte($devis);
+        if ($pct > 0 && (float) $detail['total_ttc'] > 0) {
             $acompte = [
-                'libelle' => $this->t('totaux.acompte', ['pct' => $this->format->pourcentage($this->conditions->acompte_pct)]),
-                'montant' => $this->format->montant(round((float) $detail['total_ttc'] * (float) $this->conditions->acompte_pct / 100, 2)),
+                'libelle' => $this->t('totaux.acompte', ['pct' => $this->format->pourcentage($pct)]),
+                'montant' => $this->format->montant(round((float) $detail['total_ttc'] * $pct / 100, 2)),
             ];
         }
 
@@ -430,11 +450,12 @@ final class DocumentDevis
         if (in_array('cheque', $c->modes ?? [], true) && trim((string) $c->ordre_cheque) !== '') {
             $reglement[] = $this->t('mentions.ordre_cheque', ['ordre' => (string) $c->ordre_cheque]);
         }
-        if ($c->acompte_pct !== null && (float) $c->acompte_pct > 0) {
-            $reglement[] = $this->t('mentions.acompte', ['pct' => $this->format->pourcentage($c->acompte_pct)]);
+        $acompte = $this->acompte($devis);
+        if ($acompte > 0) {
+            $reglement[] = $this->t('mentions.acompte', ['pct' => $this->format->pourcentage($acompte)]);
         }
         // L'IBAN sert à payer l'acompte par virement : sans virement ou sans acompte, il n'est pas imprimé.
-        if (in_array('virement', $c->modes ?? [], true) && $c->acompte_pct !== null && (float) $c->acompte_pct > 0 && trim((string) $c->iban) !== '') {
+        if (in_array('virement', $c->modes ?? [], true) && $acompte > 0 && trim((string) $c->iban) !== '') {
             $reglement[] = $this->t(trim((string) $c->bic) !== '' ? 'mentions.virement_bic' : 'mentions.virement', [
                 'iban' => trim(chunk_split(strtoupper((string) preg_replace('/\s+/', '', (string) $c->iban)), 4, ' ')),
                 'bic' => trim((string) $c->bic),
@@ -491,6 +512,50 @@ final class DocumentDevis
         }
 
         return $mentions;
+    }
+
+    /**
+     * Acompte du devis, en pour cent : celui du devis s'il est réglé, sinon celui de l'entreprise.
+     * Les totaux, les mentions, l'IBAN et les conditions générales lisent cette même valeur.
+     *
+     * @param Devis $devis
+     * @return float Zéro : pas d'acompte.
+     */
+    private function acompte(Devis $devis): float
+    {
+        return (float) ($devis->acompte_pct ?? $this->conditions->acompte_pct ?? 0);
+    }
+
+    /**
+     * Conditions générales à imprimer en annexe, ou rien si l'entreprise n'en a pas
+     * ou si ce devis ne les joint pas.
+     *
+     * @param Devis $devis
+     * @param Client|null $client
+     * @return array{titre: string, version: string, accord: string, clauses: list<array{titre: string|null, texte: string}>}|null
+     */
+    private function annexeCgv(Devis $devis, ?Client $client): ?array
+    {
+        if ($this->cgv === null || $devis->cgv_jointes === false) {
+            return null;
+        }
+
+        $clauses = Cgv::pourClient(
+            $this->cgv['clauses'],
+            $client,
+            Cgv::valeurs($this->entreprise, $this->conditions, $devis, $this->langue),
+            $this->t('cgv.a_completer')
+        );
+        if ($clauses === []) {
+            return null;
+        }
+
+        return [
+            'titre' => $this->t('cgv.titre'),
+            'version' => $this->t('cgv.version', ['version' => (string) $this->cgv['version']]),
+            'accord' => $this->t('cgv.accord', ['version' => (string) $this->cgv['version']]),
+            'clauses' => $clauses,
+        ];
     }
 
     /**

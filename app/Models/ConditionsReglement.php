@@ -26,6 +26,9 @@ class ConditionsReglement extends Model
     public const CHAMPS = [
         'modes', 'iban', 'bic', 'ordre_cheque', 'delai_jours', 'type_delai', 'taux_penalites',
         'indemnite_recouvrement', 'mention_escompte', 'acompte_pct',
+        // Lot P3b : valeurs lues par les variables des conditions générales.
+        'indice_revision', 'delai_paiement_acompte', 'majoration_impaye_pct',
+        'indemnite_annulation_pct', 'tribunal_competent', 'tarif_regie',
     ];
 
     protected $table = 'conditions_reglement';
@@ -38,6 +41,8 @@ class ConditionsReglement extends Model
         'taux_penalites' => 'decimal:2',
         'indemnite_recouvrement' => 'decimal:2',
         'acompte_pct' => 'decimal:2',
+        'majoration_impaye_pct' => 'decimal:2',
+        'indemnite_annulation_pct' => 'decimal:2',
     ];
 
     /**

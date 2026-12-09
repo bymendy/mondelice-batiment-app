@@ -90,6 +90,17 @@ return [
         'indemnite' => 'Pour un client professionnel, une indemnité forfaitaire de :montant est due pour frais de recouvrement.',
     ],
 
+    'cgv' => [
+        'titre' => 'Conditions générales',
+        'version' => 'Version :version',
+        'accord' => 'Le client reconnaît avoir reçu les conditions générales jointes à ce devis (version :version).',
+        'a_completer' => '[à compléter]',
+        'jours' => ':jours jours',
+        'delai_net' => ':jours jours',
+        'delai_fin_de_mois' => ':jours jours fin de mois',
+        'delai_reception' => 'réception de la facture',
+    ],
+
     'accord' => [
         'titre' => 'Bon pour accord',
         'consigne' => 'Date et signature du client, précédées de la mention manuscrite « Bon pour accord ».',

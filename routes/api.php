@@ -341,3 +341,18 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('entreprise/labels/{label}/visuel', [\App\Http\Controllers\LabelController::class, 'envoyerVisuel'])->whereNumber('label');
     Route::put('devis/{devis}/textes', [\App\Http\Controllers\DevisTextesController::class, 'update'])->whereNumber('devis');
 });
+
+/**
+ * Lot P3b : conditions générales de l'entreprise (lecture pour tout
+ * utilisateur connecté ; écriture avec parametres.gerer, contrôlée dans le
+ * contrôleur).
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('entreprise/cgv', [\App\Http\Controllers\CgvController::class, 'show']);
+    Route::put('entreprise/cgv', [\App\Http\Controllers\CgvController::class, 'update']);
+    Route::post('entreprise/cgv/modele', [\App\Http\Controllers\CgvController::class, 'modele']);
+    Route::post('entreprise/cgv/validation', [\App\Http\Controllers\CgvController::class, 'valider']);
+    Route::delete('entreprise/cgv/validation', [\App\Http\Controllers\CgvController::class, 'retirerValidation']);
+    Route::get('entreprise/cgv/versions', [\App\Http\Controllers\CgvController::class, 'versions']);
+    Route::get('entreprise/cgv/versions/{version}', [\App\Http\Controllers\CgvController::class, 'version'])->whereNumber('version');
+});

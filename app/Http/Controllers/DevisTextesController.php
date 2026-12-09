@@ -17,7 +17,9 @@ use Illuminate\Validation\ValidationException;
  *    internes, qui ne sont jamais imprimées ;
  *  - affichage de « Nos engagements » et des mentions libres de l'entreprise ;
  *  - gestion des déchets : quantité estimée, unité (m3, tonne, kg), coût
- *    estimé, et texte propre à ce devis (vide : celui de l'entreprise).
+ *    estimé, et texte propre à ce devis (vide : celui de l'entreprise) ;
+ *  - lot P3b : acompte propre à ce devis (vide : celui de l'entreprise ; zéro :
+ *    pas d'acompte), et choix de joindre ou non les conditions générales.
  *
  * Permission : devis.modifier, sur un devis visible et encore modifiable.
  * Le coût des déchets est une information : il n'entre pas dans les totaux.
@@ -28,6 +30,7 @@ class DevisTextesController extends Controller implements HasMiddleware
     public const CHAMPS = [
         'commentaire_client', 'engagements_visible', 'mentions_libres_visible',
         'dechets_quantite', 'dechets_unite', 'dechets_cout_ht', 'dechets_texte',
+        'acompte_pct', 'cgv_jointes',
     ];
 
     public const UNITES_DECHETS = ['m3', 'tonne', 'kg'];
@@ -62,6 +65,8 @@ class DevisTextesController extends Controller implements HasMiddleware
             'dechets_unite' => ['sometimes', 'nullable', 'in:' . implode(',', self::UNITES_DECHETS)],
             'dechets_cout_ht' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:99999999'],
             'dechets_texte' => ['sometimes', 'nullable', 'string'],
+            'acompte_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
+            'cgv_jointes' => ['sometimes', 'boolean'],
         ]);
 
         foreach (['commentaire_client' => 2000, 'dechets_texte' => 4000] as $champ => $maximum) {
@@ -74,7 +79,7 @@ class DevisTextesController extends Controller implements HasMiddleware
             }
         }
 
-        foreach (['engagements_visible', 'mentions_libres_visible'] as $champ) {
+        foreach (['engagements_visible', 'mentions_libres_visible', 'cgv_jointes'] as $champ) {
             if (array_key_exists($champ, $donnees)) {
                 $donnees[$champ] = filter_var($donnees[$champ], FILTER_VALIDATE_BOOLEAN);
             }
@@ -105,7 +110,7 @@ class DevisTextesController extends Controller implements HasMiddleware
         foreach (self::CHAMPS as $champ) {
             $reponse[$champ] = $fiche->getAttribute($champ);
         }
-        foreach (['dechets_quantite', 'dechets_cout_ht'] as $champ) {
+        foreach (['dechets_quantite', 'dechets_cout_ht', 'acompte_pct'] as $champ) {
             $reponse[$champ] = $reponse[$champ] === null ? null : (float) $reponse[$champ];
         }
 

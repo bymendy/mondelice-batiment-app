@@ -312,6 +312,9 @@ class VersionsDevis
             'dechets_unite' => $source->dechets_unite,
             'dechets_cout_ht' => $source->dechets_cout_ht,
             'dechets_texte' => $source->dechets_texte,
+            // Lot P3b : acompte propre au devis et choix de joindre les conditions générales.
+            'acompte_pct' => $source->acompte_pct,
+            'cgv_jointes' => $source->cgv_jointes ?? true,
         ])->save();
 
         $parametres = DevisParametres::query()->where('devis_id', $source->getKey())->first();

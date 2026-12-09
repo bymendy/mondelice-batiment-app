@@ -89,6 +89,8 @@ class Devis extends Model
         'mentions_libres_visible' => 'boolean',
         'dechets_quantite' => 'decimal:2',
         'dechets_cout_ht' => 'decimal:2',
+        'acompte_pct' => 'decimal:2',
+        'cgv_jointes' => 'boolean',
         'rang_avenant' => 'integer',
         'rang_version' => 'integer',
         'non_retenu_le' => 'datetime',

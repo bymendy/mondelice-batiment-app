@@ -147,6 +147,12 @@ class EntrepriseController extends Controller
             'indemnite_recouvrement' => ['sometimes', 'nullable', 'numeric', 'between:0,9999'],
             'mention_escompte' => ['sometimes', 'nullable', 'string', 'max:255'],
             'acompte_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
+            'indice_revision' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'delai_paiement_acompte' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'majoration_impaye_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
+            'indemnite_annulation_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
+            'tribunal_competent' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'tarif_regie' => ['sometimes', 'nullable', 'string', 'max:200'],
         ]);
 
         if (! empty($donnees['iban']) && ! IdentifiantsLegaux::ibanValide($donnees['iban'])) {

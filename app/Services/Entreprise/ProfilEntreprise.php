@@ -216,6 +216,12 @@ final class ProfilEntreprise
             'indemnite_recouvrement' => $conditions->indemnite_recouvrement !== null ? (float) $conditions->indemnite_recouvrement : null,
             'mention_escompte' => $conditions->mention_escompte,
             'acompte_pct' => $conditions->acompte_pct !== null ? (float) $conditions->acompte_pct : null,
+            'indice_revision' => $conditions->indice_revision,
+            'delai_paiement_acompte' => $conditions->delai_paiement_acompte,
+            'majoration_impaye_pct' => $conditions->majoration_impaye_pct !== null ? (float) $conditions->majoration_impaye_pct : null,
+            'indemnite_annulation_pct' => $conditions->indemnite_annulation_pct !== null ? (float) $conditions->indemnite_annulation_pct : null,
+            'tribunal_competent' => $conditions->tribunal_competent,
+            'tarif_regie' => $conditions->tarif_regie,
         ];
     }
 

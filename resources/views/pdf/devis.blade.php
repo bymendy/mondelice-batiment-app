@@ -69,6 +69,11 @@
     .accord-titre { font-weight: bold; color: #1f3a5f; font-size: 10.5pt; }
     .accord-consigne { font-size: 8.5pt; color: #3a4350; margin-bottom: 8pt; }
     .accord table { width: 100%; border-collapse: collapse; }
+    .cgv { break-before: page; page-break-before: always; font-size: 8pt; line-height: 1.3; color: #1c2430; }
+    .cgv h2 { margin: 0; font-size: 13pt; text-transform: uppercase; letter-spacing: 0.6pt; color: #1f3a5f; }
+    .cgv .cgv-version { color: #5a6573; margin-bottom: 8pt; }
+    .cgv h3 { margin: 7pt 0 2pt 0; font-size: 8.5pt; color: #1f3a5f; break-after: avoid; page-break-after: avoid; }
+    .cgv p { margin: 0 0 3pt 0; white-space: pre-line; text-align: justify; }
     .accord td { width: 33.33%; vertical-align: top; height: 62pt; font-size: 8.5pt; color: #5a6573; }
 </style>
 </head>
@@ -266,6 +271,9 @@
 <div class="accord">
     <div class="accord-titre">{{ $t['accord']['titre'] }}</div>
     <div class="accord-consigne">{{ $t['accord']['consigne'] }}</div>
+    @if ($cgv !== null)
+    <div class="accord-consigne">{{ $cgv['accord'] }}</div>
+    @endif
     <table>
         <tr>
             <td>{{ $t['accord']['date'] }}</td>
@@ -274,5 +282,18 @@
         </tr>
     </table>
 </div>
+
+@if ($cgv !== null)
+<div class="cgv">
+    <h2>{{ $cgv['titre'] }}</h2>
+    <div class="cgv-version">{{ $cgv['version'] }}</div>
+    @foreach ($cgv['clauses'] as $clause)
+    @if ($clause['titre'])
+    <h3>{{ $clause['titre'] }}</h3>
+    @endif
+    <p>{{ $clause['texte'] }}</p>
+    @endforeach
+</div>
+@endif
 </body>
 </html>

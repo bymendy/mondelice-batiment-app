@@ -42,7 +42,7 @@ class PdfExempleCommand extends Command
         ], [
             ['nom' => 'Qualibat', 'numero' => 'E-123456', 'visuel' => null],
             ['nom' => 'RGE', 'numero' => null, 'visuel' => $this->logo()],
-        ]);
+        ], ['version' => 3, 'clauses' => \App\Services\Entreprise\Cgv::modele('fr')]);
         $pages = $document->pages($this->devis(max(1, (int) $this->option('lignes'))));
 
         $moteur = app()->bound(MoteurPdf::class) ? app(MoteurPdf::class) : new MoteurGotenberg();
@@ -82,6 +82,8 @@ class PdfExempleCommand extends Command
             'modes' => ['virement', 'cheque'], 'ordre_cheque' => 'Dupont Rénovation', 'delai_jours' => 30,
             'iban' => 'FR7630006000011234567890189', 'bic' => 'DEMOFRPPXXX',
             'type_delai' => 'net', 'taux_penalites' => 12, 'indemnite_recouvrement' => 40, 'acompte_pct' => 30,
+            'indice_revision' => 'l\'indice BT01', 'delai_paiement_acompte' => 'comptant', 'majoration_impaye_pct' => 10,
+            'indemnite_annulation_pct' => 10, 'tarif_regie' => '55,00 € HT de l\'heure',
         ]);
     }
 
@@ -139,7 +141,7 @@ class PdfExempleCommand extends Command
 
         $devis = (new Devis())->forceFill([
             'numero' => 'D-2026-0042', 'titre' => 'Rénovation de la salle de bain', 'statut' => 'en_preparation',
-            'date_devis' => now()->toDateString(), 'date_expiration' => now()->addDays(30)->toDateString(), 'rang_version' => 2,
+            'date_devis' => now()->toDateString(), 'date_expiration' => now()->addDays(30)->toDateString(), 'rang_version' => 2, 'validite_jours' => 30,
             'commentaire_client' => "Madame Martin,\nvoici notre proposition pour votre salle de bain, comme convenu lors de notre visite.",
             'dechets_quantite' => 2.5, 'dechets_unite' => 'm3', 'dechets_cout_ht' => 180,
         ]);
