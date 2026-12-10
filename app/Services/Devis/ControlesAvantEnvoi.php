@@ -16,7 +16,9 @@ use App\Services\Entreprise\ProfilEntreprise;
  *  - les avertissements : l'envoi reste possible, mais l'auteur doit confirmer.
  *
  * Bloquants : aucune ligne, profil de l'entreprise incomplet (assurance
- * décennale comprise), adresse du chantier manquante.
+ * décennale comprise), adresse du chantier manquante, validité dépassée
+ * (correctif du 10 décembre 2026 : le lien du client serait refusé dès
+ * l'envoi, et le devis expirerait la nuit suivante).
  *
  * Avertissements : assurance ou label expiré, zone de la décennale vide,
  * conditions générales non validées par un juriste, variable des conditions
@@ -67,6 +69,18 @@ class ControlesAvantEnvoi
 
         if ($devis->adresse_chantier_id === null) {
             $bloquants[] = ['code' => 'adresse_chantier_absente', 'message' => 'L\'adresse du chantier n\'est pas renseignée.'];
+        }
+
+        // La date de fin de validité est le dernier jour valable, dans le fuseau de l'entreprise.
+        if ($devis->date_expiration !== null
+            && $devis->date_expiration->toDateString() < AutomatisationsDevis::aujourdhui()->toDateString()) {
+            $bloquants[] = [
+                'code' => 'validite_depassee',
+                'message' => sprintf(
+                    'La validité du devis est dépassée depuis le %s. Changez la date du devis ou sa durée de validité.',
+                    $devis->date_expiration->format('d/m/Y')
+                ),
+            ];
         }
 
         return $bloquants;

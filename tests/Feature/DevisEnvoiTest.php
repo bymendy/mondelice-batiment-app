@@ -152,6 +152,34 @@ class DevisEnvoiTest extends TestCase
         ));
     }
 
+    public function test_une_validite_depassee_refuse_l_envoi(): void
+    {
+        $this->moteurDisponible();
+        $this->profilComplet();
+        [$client, $adresse] = $this->client();
+        $devis = $this->devis($client, $adresse);
+
+        // Devis écrit il y a 40 jours : sa validité est passée depuis 10 jours.
+        $hier = now()->setTimezone('Europe/Paris')->subDays(10)->toDateString();
+        $this->chez(fn () => Devis::query()->findOrFail($devis)->forceFill(['date_expiration' => $hier])->save());
+
+        $controles = $this->agirEn($this->commercial)->getJson("/api/devis/{$devis}/controles")->assertOk()
+            ->assertJsonPath('envoi_possible', false);
+        $this->assertSame(['validite_depassee'], $this->codes($controles->json('bloquants')));
+        $this->assertStringContainsString('est dépassée depuis le', $controles->json('bloquants.0.message'));
+
+        $this->agirEn($this->commercial)->postJson("/api/devis/{$devis}/envoyer", ['confirmation' => true])
+            ->assertUnprocessable()->assertJsonPath('motif', 'controles_bloquants');
+        $this->assertSame('en_preparation', $this->statut($devis));
+        $this->assertSame(0, $this->appelsAuMoteur());
+
+        // Le dernier jour de validité est encore un jour valable : le devis part.
+        $aujourdhui = now()->setTimezone('Europe/Paris')->toDateString();
+        $this->chez(fn () => Devis::query()->findOrFail($devis)->forceFill(['date_expiration' => $aujourdhui])->save());
+        $this->agirEn($this->commercial)->getJson("/api/devis/{$devis}/controles")->assertOk()->assertJsonPath('bloquants', []);
+        $this->agirEn($this->commercial)->postJson("/api/devis/{$devis}/envoyer")->assertOk()->assertJsonPath('statut', 'envoye');
+    }
+
     public function test_un_avertissement_demande_une_confirmation(): void
     {
         $this->moteurDisponible();
