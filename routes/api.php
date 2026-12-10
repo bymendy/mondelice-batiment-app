@@ -356,3 +356,12 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::get('entreprise/cgv/versions', [\App\Http\Controllers\CgvController::class, 'versions']);
     Route::get('entreprise/cgv/versions/{version}', [\App\Http\Controllers\CgvController::class, 'version'])->whereNumber('version');
 });
+
+/**
+ * Lot P4 : contrôles avant envoi et documents figés d'un devis (devis.voir,
+ * contrôlée dans le contrôleur). L'envoi lui-même reste POST devis/{devis}/envoyer.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('devis/{devis}/controles', [\App\Http\Controllers\DevisControlesController::class, 'show'])->whereNumber('devis');
+    Route::get('devis/{devis}/envois', [\App\Http\Controllers\DevisControlesController::class, 'envois'])->whereNumber('devis');
+});

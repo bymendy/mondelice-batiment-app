@@ -2,8 +2,11 @@
 
 namespace Tests\Concerns;
 
+use App\Models\Devis;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Devis\ControlesAvantEnvoi;
+use App\Services\Pdf\ArchiveDevis;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Str;
@@ -20,6 +23,56 @@ use Spatie\Permission\PermissionRegistrar;
  */
 trait InteractsWithTenants
 {
+    /**
+     * Lot P4. Laravel appelle cette methode tout seul au debut de chaque test
+     * qui utilise ce trait (regle de nommage : setUp + nom du trait).
+     *
+     * Les tests ecrits avant le lot P4 envoient des devis sans profil
+     * d'entreprise, sans adresse de chantier et sans moteur de PDF. Par
+     * defaut, l'envoi se fait donc sans les controles du lot P4 et sans
+     * document fige. Les tests du lot P4 appellent envoiReel().
+     *
+     * @return void
+     */
+    protected function setUpInteractsWithTenants(): void
+    {
+        $this->envoiSansControlesNiDocument();
+    }
+
+    /**
+     * L'envoi d'un devis ne fait ni les controles du lot P4, ni le PDF fige.
+     * Le reste de l'envoi (statut, lignes, seuils, journal) est inchange.
+     *
+     * @return void
+     */
+    protected function envoiSansControlesNiDocument(): void
+    {
+        $this->app->bind(ControlesAvantEnvoi::class, fn () => new class extends ControlesAvantEnvoi {
+            public function pour(Devis $devis, ?User $utilisateur): array
+            {
+                return ['bloquants' => [], 'avertissements' => []];
+            }
+        });
+        $this->app->bind(ArchiveDevis::class, fn () => new class extends ArchiveDevis {
+            public function preparer(Devis $devis): ?array
+            {
+                return null;
+            }
+        });
+    }
+
+    /**
+     * L'envoi d'un devis fait les vrais controles et fige le vrai document,
+     * comme en production.
+     *
+     * @return void
+     */
+    protected function envoiReel(): void
+    {
+        $this->app->bind(ControlesAvantEnvoi::class, fn () => new ControlesAvantEnvoi());
+        $this->app->bind(ArchiveDevis::class, fn () => new ArchiveDevis());
+    }
+
     /**
      * Seede les roles et permissions (la base `testing` est vide, comme
      * dans TenantIdentificationOnLoginTest).
