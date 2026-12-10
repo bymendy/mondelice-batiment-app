@@ -185,6 +185,18 @@ class DevisCgvTest extends TestCase
 
         // Charger de nouveau le modèle ne crée pas de version : le texte est le même.
         $this->agirEn($this->direction)->postJson('/api/entreprise/cgv/modele')->assertCreated()->assertJsonPath('version', 1);
+
+        // Correctif du 10 décembre 2026 : les huit paragraphes de l'article VIII portent son numéro, comme ceux des articles II et V.
+        $textes = array_column(Cgv::modele('fr'), 'texte');
+        foreach (range(1, 8) as $rang) {
+            $this->assertCount(1, array_filter($textes, fn (string $texte): bool => str_starts_with($texte, 'VIII.' . $rang . ' ')));
+        }
+        // Particulier : l'article IV n'est pas imprimé, l'article VIII devient VII, ses paragraphes aussi.
+        $page = $this->page($this->devis());
+        foreach (['<h3>VII. Droit de rétractation', 'VII.1 Champ d', 'VII.8 Dispositions protectrices du consommateur.'] as $attendu) {
+            $this->assertStringContainsString($attendu, $page);
+        }
+        $this->assertStringNotContainsString('VIII.', $page);
     }
 
     public function test_la_validation_par_un_juriste(): void
