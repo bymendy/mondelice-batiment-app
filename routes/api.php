@@ -365,3 +365,12 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::get('devis/{devis}/controles', [\App\Http\Controllers\DevisControlesController::class, 'show'])->whereNumber('devis');
     Route::get('devis/{devis}/envois', [\App\Http\Controllers\DevisControlesController::class, 'envois'])->whereNumber('devis');
 });
+
+/**
+ * Tâche 3.7, lot B1 : suivi des envois d'un devis (devis.voir) et renvoi
+ * (devis.envoyer), contrôlées dans le contrôleur.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('devis/{devis}/suivi', [\App\Http\Controllers\DevisSuiviController::class, 'show'])->whereNumber('devis');
+    Route::post('devis/{devis}/renvoyer', [\App\Http\Controllers\DevisSuiviController::class, 'renvoyer'])->whereNumber('devis');
+});

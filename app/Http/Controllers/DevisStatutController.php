@@ -7,6 +7,7 @@ use App\Models\Devis;
 use App\Services\Devis\AccesDevis;
 use App\Services\Devis\ControleSeuilsDevis;
 use App\Services\Devis\ControlesAvantEnvoi;
+use App\Services\Devis\EnvoiSuivi;
 use App\Services\Devis\ChangementStatutDevis;
 use App\Services\Devis\StatutsDevis;
 use App\Services\Pdf\ArchiveDevis;
@@ -51,6 +52,13 @@ class DevisStatutController extends Controller implements HasMiddleware
      *  4. dans une seule transaction : passage à « envoyé », fichier rangé et
      *     empreinte SHA-256 enregistrée (`envois_documents`).
      *
+     * Lot 3.7-B1 (règles du 10 décembre 2026) : envoi suivi. Un lien personnel
+     * est créé pour le client, dans la même transaction. L'e-mail est
+     * facultatif (`par_email`, `destinataire_email`) : sans choix, il part si
+     * le client a une adresse. Il porte le lien seul, sans pièce jointe. Un
+     * e-mail en échec n'annule pas l'envoi. La réponse porte `envoi_suivi`
+     * (le lien n'est donné que cette fois).
+     *
      * @param Request $request
      * @param ChangementStatutDevis $changement
      * @param int $devis
@@ -69,6 +77,12 @@ class DevisStatutController extends Controller implements HasMiddleware
                 'lignes' => 'Ajoutez au moins une ligne avant d\'envoyer le devis.',
             ]);
         }
+
+        // Lot 3.7-B1 : destinataire de l'envoi suivi. L'e-mail est facultatif.
+        [$destinataire, $parEmail] = EnvoiSuivi::destinataire($fiche, $request->validate([
+            'par_email' => ['sometimes', 'boolean'],
+            'destinataire_email' => ['sometimes', 'nullable', 'email:rfc', 'max:255'],
+        ]));
 
         // Lot P4 : contrôles avant envoi. Un point bloquant refuse l'envoi ; un
         // avertissement demande une confirmation.
@@ -106,14 +120,23 @@ class DevisStatutController extends Controller implements HasMiddleware
         }
 
         // Statut, fichier rangé et empreinte : tout passe, ou rien.
-        DB::transaction(function () use ($changement, $archive, $fiche, $document, $controles, $request): void {
+        $suivi = app(EnvoiSuivi::class);
+        [$envoi, $jeton] = DB::transaction(function () use ($changement, $archive, $suivi, $fiche, $document, $controles, $request, $destinataire, $parEmail): array {
             $changement->appliquer($fiche, 'envoye', $request->user());
-            if ($document !== null) {
-                $archive->enregistrer($fiche, $document, $request->user(), $controles['avertissements']);
+            if ($document === null) {
+                return [null, null];
             }
+
+            $envoi = $archive->enregistrer($fiche, $document, $request->user(), $controles['avertissements']);
+
+            // Lot 3.7-B1 : le lien personnel du client.
+            return [$envoi, $suivi->ouvrir($envoi, $fiche, $parEmail ? $destinataire : null)];
         });
 
-        return response()->json($this->reponse($fiche));
+        // Lot 3.7-B1 : l'e-mail part après l'enregistrement. S'il échoue, le devis reste envoyé.
+        $lien = $envoi === null ? null : $suivi->expedier($envoi, $fiche, $jeton, $parEmail, $request->user());
+
+        return response()->json(array_merge($this->reponse($fiche), ['envoi_suivi' => $lien]));
     }
 
     /**
