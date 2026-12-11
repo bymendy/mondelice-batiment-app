@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Services\Chantiers;
+
+use App\Models\Chantier;
+use App\Models\ChantierStatut;
+use App\Models\Devis;
+use App\Models\User;
+use App\Services\Devis\MarcheDevis;
+
+/**
+ * Ce que l'API dit d'un chantier : ses liens, son statut, les passages
+ * possibles, l'historique des statuts et le montant du marché.
+ *
+ * Le chantier est visible de tous ceux qui ont chantiers.voir ; le montant
+ * du marché suit le droit de voir les devis (décision du 11 décembre 2026).
+ */
+final class FicheChantier
+{
+    /**
+     * @param Chantier $chantier
+     * @param User $utilisateur
+     * @return array<string, mixed>
+     */
+    public static function pour(Chantier $chantier, User $utilisateur): array
+    {
+        $chantier->load(['client', 'adresseChantier', 'opportunite:id,titre', 'responsable:id,name', 'createur:id,name']);
+        $devis = $chantier->devis_id === null ? null : Devis::withTrashed()->find($chantier->devis_id);
+        // Le chantier est visible de tous ; les montants suivent le droit de voir les devis.
+        $montants = $devis !== null && $utilisateur->can('devis.voir');
+        $marche = $montants ? MarcheDevis::pour($devis, null) : [];
+        $statut = (string) $chantier->statut;
+
+        return array_merge($chantier->toArray(), [
+            'statut_libelle' => StatutsChantier::libelle($statut),
+            'statut_famille' => StatutsChantier::famille($statut),
+            // Lot C2 : ce que l'utilisateur peut faire ensuite, s'il a le droit de modifier.
+            'passages_possibles' => $utilisateur->can('chantiers.modifier') ? ChangementStatutChantier::possibles($chantier) : [],
+            'historique_statuts' => ChantierStatut::query()
+                ->where('chantier_id', $chantier->getKey())
+                ->with('auteur:id,name')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (ChantierStatut $ligne): array => [
+                    'de' => $ligne->statut_depuis,
+                    'vers' => $ligne->statut_vers,
+                    'vers_libelle' => StatutsChantier::libelle($ligne->statut_vers),
+                    'motif' => $ligne->motif,
+                    'auteur' => $ligne->auteur?->name,
+                    'change_le' => $ligne->change_le?->toIso8601String(),
+                ])->all(),
+            'devis' => $devis === null ? null : [
+                'id' => $devis->getKey(),
+                'numero' => $devis->numero,
+                'titre' => $devis->titre,
+                'statut' => (string) $devis->statut,
+            ],
+            'marche' => $marche['marche'] ?? null,
+            'avenants' => $marche['avenants'] ?? [],
+        ]);
+    }
+}

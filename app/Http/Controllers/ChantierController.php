@@ -5,13 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Adresse;
 use App\Models\Chantier;
 use App\Models\Client;
-use App\Models\Devis;
 use App\Models\Opportunite;
 use App\Models\User;
+use App\Services\Chantiers\FicheChantier;
 use App\Services\Chantiers\NumerotationChantiers;
 use App\Services\Chantiers\StatutsChantier;
 use App\Services\Devis\AccesDevis;
-use App\Services\Devis\MarcheDevis;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +36,7 @@ use Illuminate\Validation\ValidationException;
  *  - Le montant du marché se lit sur le devis et ses avenants ; il n'est
  *    montré qu'aux rôles qui ont devis.voir.
  *
- * Les passages de statut viennent au lot C2.
+ * Les passages de statut sont dans ChantierStatutController (lot C2).
  */
 class ChantierController extends Controller implements HasMiddleware
 {
@@ -330,22 +329,7 @@ class ChantierController extends Controller implements HasMiddleware
      */
     private function fiche(Chantier $chantier, User $utilisateur): array
     {
-        $chantier->load(['client', 'adresseChantier', 'opportunite:id,titre', 'responsable:id,name', 'createur:id,name']);
-        $devis = $chantier->devis_id === null ? null : Devis::withTrashed()->find($chantier->devis_id);
-        // Le chantier est visible de tous ; les montants suivent le droit de voir les devis.
-        $montants = $devis !== null && $utilisateur->can('devis.voir');
-        $marche = $montants ? MarcheDevis::pour($devis, null) : [];
-
-        return array_merge($chantier->toArray(), [
-            'statut_libelle' => StatutsChantier::libelle((string) $chantier->statut),
-            'devis' => $devis === null ? null : [
-                'id' => $devis->getKey(),
-                'numero' => $devis->numero,
-                'titre' => $devis->titre,
-                'statut' => (string) $devis->statut,
-            ],
-            'marche' => $marche['marche'] ?? null,
-            'avenants' => $marche['avenants'] ?? [],
-        ]);
+        // Lot C2 : la fiche est construite par FicheChantier (passages possibles et historique compris).
+        return FicheChantier::pour($chantier, $utilisateur);
     }
 }

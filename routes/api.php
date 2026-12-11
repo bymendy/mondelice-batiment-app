@@ -386,3 +386,12 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::put('chantiers/{chantier}', [\App\Http\Controllers\ChantierController::class, 'update'])->whereNumber('chantier');
     Route::delete('chantiers/{chantier}', [\App\Http\Controllers\ChantierController::class, 'destroy'])->whereNumber('chantier');
 });
+
+/**
+ * Tâche 3.8, lot C2 : statuts d'un chantier et levée des réserves
+ * (chantiers.modifier, contrôlée dans le contrôleur).
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::post('chantiers/{chantier}/statut', [\App\Http\Controllers\ChantierStatutController::class, 'changer'])->whereNumber('chantier');
+    Route::post('chantiers/{chantier}/reserves/levee', [\App\Http\Controllers\ChantierStatutController::class, 'leverReserves'])->whereNumber('chantier');
+});

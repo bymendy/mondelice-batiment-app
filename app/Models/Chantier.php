@@ -5,10 +5,11 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Un chantier (tâche 3.8, lot C1, règles du 11 décembre 2026).
+ * Un chantier (tâche 3.8, lots C1 et C2, règles du 11 décembre 2026).
  *
  * Dossier central de l'application : les commandes, le planning, les
  * situations, les factures et le service après-vente s'y rattachent.
@@ -24,8 +25,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *  - Le numéro (CH2026-0001) est attribué à la création et n'est jamais
  *    réutilisé. La suppression est douce.
  *
- * `tenant_id`, `numero`, `statut` et `cree_par` ne se remplissent pas par
- * formulaire : ils sont posés par l'application.
+ *  - Le statut ne se modifie pas directement : il change par
+ *    ChangementStatutChantier, qui contrôle le passage, pose les dates et
+ *    écrit l'historique (lot C2).
+ *
+ * `tenant_id`, `numero`, `statut`, `cree_par` et les données de la réception
+ * ne se remplissent pas par formulaire : ils sont posés par l'application.
  *
  * @property int $id
  * @property string|null $numero
@@ -43,6 +48,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Illuminate\Support\Carbon|null $fin_reelle_le
  * @property \Illuminate\Support\Carbon|null $receptionne_le
  * @property \Illuminate\Support\Carbon|null $solde_le
+ * @property \Illuminate\Support\Carbon|null $statut_change_le
+ * @property bool|null $reception_avec_reserves
+ * @property string|null $reserves
+ * @property \Illuminate\Support\Carbon|null $reserves_levees_le
  * @property string|null $notes
  */
 class Chantier extends Model
@@ -78,8 +87,12 @@ class Chantier extends Model
         'fin_prevue_le' => 'date:Y-m-d',
         'debut_reel_le' => 'date:Y-m-d',
         'fin_reelle_le' => 'date:Y-m-d',
-        'receptionne_le' => 'datetime',
+        // La réception est un jour, pas une heure.
+        'receptionne_le' => 'date:Y-m-d',
         'solde_le' => 'datetime',
+        'statut_change_le' => 'datetime',
+        'reception_avec_reserves' => 'boolean',
+        'reserves_levees_le' => 'date:Y-m-d',
     ];
 
     /**
@@ -138,5 +151,15 @@ class Chantier extends Model
     public function createur(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cree_par');
+    }
+
+    /**
+     * L'historique des statuts, du plus ancien au plus récent.
+     *
+     * @return HasMany<ChantierStatut, $this>
+     */
+    public function historiqueStatuts(): HasMany
+    {
+        return $this->hasMany(ChantierStatut::class, 'chantier_id')->orderBy('id');
     }
 }
