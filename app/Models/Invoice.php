@@ -35,11 +35,14 @@ class Invoice extends Model
     ];
 
     /**
-     * @return BelongsTo<ConstructionSite, Invoice>
+     * Le chantier (tâche 3.8 : le modèle Chantier remplace ConstructionSite ;
+     * la colonne garde son ancien nom jusqu'à la reprise de cette table).
+     *
+     * @return BelongsTo<Chantier, Invoice>
      */
     public function constructionSite(): BelongsTo
     {
-        return $this->belongsTo(ConstructionSite::class);
+        return $this->belongsTo(Chantier::class, 'construction_site_id');
     }
 
     /**

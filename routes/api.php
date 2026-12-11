@@ -374,3 +374,15 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::get('devis/{devis}/suivi', [\App\Http\Controllers\DevisSuiviController::class, 'show'])->whereNumber('devis');
     Route::post('devis/{devis}/renvoyer', [\App\Http\Controllers\DevisSuiviController::class, 'renvoyer'])->whereNumber('devis');
 });
+
+/**
+ * Tâche 3.8, lot C1 : chantiers. Les permissions chantiers.voir, chantiers.creer,
+ * chantiers.modifier et chantiers.supprimer sont contrôlées dans le contrôleur.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('chantiers', [\App\Http\Controllers\ChantierController::class, 'index']);
+    Route::post('chantiers', [\App\Http\Controllers\ChantierController::class, 'store']);
+    Route::get('chantiers/{chantier}', [\App\Http\Controllers\ChantierController::class, 'show'])->whereNumber('chantier');
+    Route::put('chantiers/{chantier}', [\App\Http\Controllers\ChantierController::class, 'update'])->whereNumber('chantier');
+    Route::delete('chantiers/{chantier}', [\App\Http\Controllers\ChantierController::class, 'destroy'])->whereNumber('chantier');
+});
