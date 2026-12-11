@@ -394,4 +394,6 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
 Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('chantiers/{chantier}/statut', [\App\Http\Controllers\ChantierStatutController::class, 'changer'])->whereNumber('chantier');
     Route::post('chantiers/{chantier}/reserves/levee', [\App\Http\Controllers\ChantierStatutController::class, 'leverReserves'])->whereNumber('chantier');
+    // Lot C2 bis : correction d'une réception enregistrée.
+    Route::put('chantiers/{chantier}/reception', [\App\Http\Controllers\ChantierStatutController::class, 'corrigerReception'])->whereNumber('chantier');
 });

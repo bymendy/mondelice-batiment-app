@@ -88,4 +88,36 @@ class ChantierStatutController extends Controller implements HasMiddleware
 
         return response()->json(FicheChantier::pour($fiche->refresh(), $request->user()));
     }
+
+    /**
+     * PUT /api/chantiers/{chantier}/reception --- corrige une réception
+     * enregistrée (lot C2 bis). Le statut ne change pas.
+     *
+     * Corps : `motif` (obligatoire), et les champs à corriger :
+     * `date_reception`, `reserves` (vrai ou faux), `reserves_texte`.
+     *
+     * @param Request $request
+     * @param ChangementStatutChantier $changement
+     * @param int $chantier
+     * @return JsonResponse
+     *
+     * @throws ValidationException
+     */
+    public function corrigerReception(Request $request, ChangementStatutChantier $changement, int $chantier): JsonResponse
+    {
+        $fiche = Chantier::query()->findOrFail($chantier);
+        $donnees = $request->validate([
+            'motif' => ['required', 'string', 'max:1000'],
+            'date_reception' => ['sometimes', 'nullable', 'date'],
+            'reserves' => ['sometimes', 'nullable', 'boolean'],
+            'reserves_texte' => ['sometimes', 'nullable', 'string', 'max:5000'],
+        ]);
+        if (isset($donnees['reserves'])) {
+            $donnees['reserves'] = filter_var($donnees['reserves'], FILTER_VALIDATE_BOOLEAN);
+        }
+
+        $changement->corrigerReception($fiche, $donnees, $request->user());
+
+        return response()->json(FicheChantier::pour($fiche->refresh(), $request->user()));
+    }
 }

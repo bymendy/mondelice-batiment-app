@@ -275,6 +275,91 @@ class ChangementStatutChantier
     }
 
     /**
+     * Corrige une réception déjà enregistrée : la date, les réserves, leur
+     * texte (lot C2 bis, règles du 11 décembre 2026). Le statut ne change pas.
+     *
+     * La date de réception fait démarrer les garanties : la correction
+     * demande un motif, et elle est journalisée avec les anciennes et les
+     * nouvelles valeurs. Un champ absent garde sa valeur.
+     *
+     * @param Chantier $chantier
+     * @param array{motif?: string|null, date_reception?: string|null, reserves?: bool|null, reserves_texte?: string|null} $donnees
+     * @param User|null $auteur
+     * @return Chantier
+     *
+     * @throws ValidationException Si le chantier n'est pas réceptionné, si le motif manque, ou si une valeur est impossible.
+     */
+    public function corrigerReception(Chantier $chantier, array $donnees, ?User $auteur): Chantier
+    {
+        if ($chantier->receptionne_le === null) {
+            throw ValidationException::withMessages(['chantier' => 'Ce chantier n\'a pas été réceptionné : il n\'y a rien à corriger.']);
+        }
+
+        $erreurs = [];
+        $motif = trim((string) ($donnees['motif'] ?? ''));
+        if ($motif === '') {
+            $erreurs['motif'] = 'Un motif est obligatoire pour corriger une réception.';
+        }
+
+        // La date : mêmes contrôles qu'à la réception, et pas après la levée des réserves.
+        $aujourdhui = AutomatisationsDevis::aujourdhui()->toDateString();
+        $jourAvant = $chantier->receptionne_le->toDateString();
+        $jour = empty($donnees['date_reception']) ? $jourAvant : Carbon::parse((string) $donnees['date_reception'])->toDateString();
+        if ($jour !== $jourAvant) {
+            if ($jour > $aujourdhui) {
+                $erreurs['date_reception'] = 'La réception ne peut pas être datée dans le futur.';
+            } elseif ($chantier->debut_reel_le !== null && $jour < $chantier->debut_reel_le->toDateString()) {
+                $erreurs['date_reception'] = 'La réception ne peut pas précéder le début des travaux.';
+            } elseif ($chantier->reserves_levees_le !== null && $jour > $chantier->reserves_levees_le->toDateString()) {
+                $erreurs['date_reception'] = 'La réception ne peut pas être datée après la levée des réserves.';
+            }
+        }
+
+        // Les réserves : avec, leur texte est obligatoire ; déjà levées, elles ne disparaissent pas.
+        $avecAvant = (bool) $chantier->reception_avec_reserves;
+        $avec = ($donnees['reserves'] ?? null) === null ? $avecAvant : (bool) $donnees['reserves'];
+        $texte = array_key_exists('reserves_texte', $donnees) ? trim((string) $donnees['reserves_texte']) : trim((string) $chantier->reserves);
+        if (! $avec) {
+            if ($chantier->reserves_levees_le !== null) {
+                $erreurs['reserves'] = 'Les réserves de ce chantier sont déjà levées : la réception ne peut pas devenir « sans réserves ».';
+            }
+            $texte = '';
+        } elseif ($texte === '') {
+            $erreurs['reserves_texte'] = 'Décrivez les réserves.';
+        }
+
+        if ($erreurs !== []) {
+            throw ValidationException::withMessages($erreurs);
+        }
+
+        $avant = ['receptionne_le' => $jourAvant, 'reception_avec_reserves' => $avecAvant, 'reserves' => $chantier->reserves];
+        $apres = ['receptionne_le' => $jour, 'reception_avec_reserves' => $avec, 'reserves' => $texte === '' ? null : $texte];
+        $changements = [];
+        foreach ($apres as $champ => $valeur) {
+            if ($valeur !== $avant[$champ]) {
+                $changements[$champ] = ['avant' => $avant[$champ], 'apres' => $valeur];
+            }
+        }
+        // Sans changement, rien n'est écrit.
+        if ($changements === []) {
+            return $chantier;
+        }
+
+        DB::transaction(function () use ($chantier, $apres, $changements, $motif, $auteur): void {
+            $chantier->forceFill($apres)->save();
+
+            activity()
+                ->performedOn($chantier)
+                ->causedBy($auteur)
+                ->event('reception_corrigee')
+                ->withProperties(['changements' => $changements, 'motif' => $motif])
+                ->log(sprintf('Chantier %s : réception corrigée.', $chantier->numero));
+        });
+
+        return $chantier;
+    }
+
+    /**
      * Ce qui manque au chantier pour entrer dans le statut visé.
      *
      * @param Chantier $chantier
