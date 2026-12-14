@@ -34,6 +34,8 @@ final class FicheChantier
         return array_merge($chantier->toArray(), [
             'statut_libelle' => StatutsChantier::libelle($statut),
             'statut_famille' => StatutsChantier::famille($statut),
+            // Tâche 3.9 : ce qui reste à compléter sur un chantier né d'un devis.
+            'a_completer' => $chantier->adresse_chantier_id === null ? ['adresse_chantier_id'] : [],
             // Lot C2 : ce que l'utilisateur peut faire ensuite, s'il a le droit de modifier.
             'passages_possibles' => $utilisateur->can('chantiers.modifier') ? ChangementStatutChantier::possibles($chantier) : [],
             'historique_statuts' => ChantierStatut::query()

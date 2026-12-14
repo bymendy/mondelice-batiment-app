@@ -156,7 +156,10 @@ class DevisStatutController extends Controller implements HasMiddleware
 
         $changement->appliquer($fiche, $donnees['statut'], $request->user(), Arr::only($donnees, ['motif', 'preuve_acceptation']));
 
-        return response()->json($this->reponse($fiche));
+        // Tâche 3.9 : le chantier du devis ; `origine` dit si l'acceptation vient de le créer ou de le rattacher.
+        return response()->json(array_merge($this->reponse($fiche), [
+            'chantier' => \App\Services\Chantiers\ChantierDepuisDevis::resume($fiche, $request->user()),
+        ]));
     }
 
     /**

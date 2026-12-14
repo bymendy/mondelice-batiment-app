@@ -386,6 +386,11 @@ class ChangementStatutChantier
             && (($avance && in_array($vers, self::PLANIFIES, true)) || ($vers === 'en_cours' && $depuisPreparation))) {
             $erreurs['responsable_id'] = sprintf('Un responsable est obligatoire pour passer à « %s ».', $libelle);
         }
+        // Tâche 3.9 : un chantier né d'un devis sans adresse ne se planifie pas et ne démarre pas sans adresse.
+        if ($chantier->adresse_chantier_id === null
+            && (($avance && in_array($vers, self::PLANIFIES, true)) || ($vers === 'en_cours' && $depuisPreparation))) {
+            $erreurs['adresse_chantier_id'] = sprintf('L\'adresse du chantier est obligatoire pour passer à « %s ».', $libelle);
+        }
 
         return $erreurs;
     }

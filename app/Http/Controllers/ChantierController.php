@@ -238,6 +238,10 @@ class ChantierController extends Controller implements HasMiddleware
         // Le client, l'adresse et le devis sont figés dès que le chantier n'est plus « Créé ».
         if (! $creation && (string) $chantier->statut !== StatutsChantier::INITIAL) {
             foreach (['client_id', 'adresse_chantier_id', 'devis_id'] as $champ) {
+                // Tâche 3.9 : une adresse encore vide (devis accepté sans adresse) peut toujours être complétée.
+                if ($champ === 'adresse_chantier_id' && $chantier->adresse_chantier_id === null) {
+                    continue;
+                }
                 if (array_key_exists($champ, $donnees) && (int) $donnees[$champ] !== (int) $chantier->{$champ}) {
                     $erreurs[$champ] = 'Ce champ ne change plus : le chantier n\'est plus « Créé ».';
                 }
@@ -284,7 +288,10 @@ class ChantierController extends Controller implements HasMiddleware
         $adresseId = array_key_exists('adresse_chantier_id', $donnees) ? $donnees['adresse_chantier_id'] : $chantier?->adresse_chantier_id;
         $clientChange = ! $creation && (int) $clientId !== (int) $chantier->client_id;
         if ($adresseId === null) {
-            $erreurs['adresse_chantier_id'] = 'L\'adresse du chantier est obligatoire.';
+            // Tâche 3.9 : un chantier né d'un devis sans adresse reste modifiable ; l'adresse se complète ensuite.
+            if ($creation || array_key_exists('adresse_chantier_id', $donnees)) {
+                $erreurs['adresse_chantier_id'] = 'L\'adresse du chantier est obligatoire.';
+            }
         } elseif (! isset($erreurs['client_id']) && ($creation || $clientChange || array_key_exists('adresse_chantier_id', $donnees))
             && ! Adresse::query()->whereKey($adresseId)->where('client_id', $clientId)->where('type', 'chantier')->exists()) {
             $erreurs['adresse_chantier_id'] = 'Cette adresse de chantier n\'appartient pas à ce client.';

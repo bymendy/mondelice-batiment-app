@@ -4,6 +4,7 @@ namespace App\Services\Devis;
 
 use App\Models\Devis;
 use App\Models\User;
+use App\Services\Chantiers\ChantierDepuisDevis;
 use App\States\Devis\DevisState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +16,10 @@ use Illuminate\Validation\ValidationException;
  * totaux et pose la date d'envoi ; l'acceptation pose la date et la preuve.
  * Chaque changement est journalisé et fait suivre l'étape de l'affaire
  * (SynchronisationAffaireDevis), dans la même transaction.
+ *
+ * Tâche 3.9 : l'acceptation d'un devis d'origine crée son chantier, dans
+ * cette même transaction (ChantierDepuisDevis). Si le chantier ne peut pas
+ * être créé, le devis n'est pas accepté.
  */
 class ChangementStatutDevis
 {
@@ -96,12 +101,17 @@ class ChangementStatutDevis
             // Lot V1 : une version signée ferme les autres versions encore ouvertes.
             if ($vers === 'accepte') {
                 app(VersionsDevis::class)->fermerAutres($devis, $auteur);
+
+                // Tâche 3.9 : le chantier du devis est créé (ou rattaché) ici : tout passe, ou rien.
+                app(ChantierDepuisDevis::class)->pour($devis, $auteur);
             }
         });
 
         // Tâche 3.7 : les autres devis de l'affaire ne sont pas annulés ; leurs auteurs sont prévenus.
         if ($vers === 'accepte') {
             PropositionsDevis::signalerAutresOuverts($devis, $auteur);
+            // Tâche 3.9 : chantier à planifier, acompte à émettre. Un envoi en échec ne bloque rien.
+            app(ChantierDepuisDevis::class)->prevenir($devis, $auteur);
         }
 
         return $devis;
