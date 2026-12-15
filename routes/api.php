@@ -397,3 +397,19 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     // Lot C2 bis : correction d'une réception enregistrée.
     Route::put('chantiers/{chantier}/reception', [\App\Http\Controllers\ChantierStatutController::class, 'corrigerReception'])->whereNumber('chantier');
 });
+
+/**
+ * Tâche 3.10, lot A1 : commandes fournisseur et leurs lignes. Les permissions
+ * commandes_fournisseur.voir, .creer, .modifier et .supprimer sont contrôlées
+ * dans les contrôleurs.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('commandes-fournisseur', [\App\Http\Controllers\CommandeFournisseurController::class, 'index']);
+    Route::post('commandes-fournisseur', [\App\Http\Controllers\CommandeFournisseurController::class, 'store']);
+    Route::get('commandes-fournisseur/{commande}', [\App\Http\Controllers\CommandeFournisseurController::class, 'show'])->whereNumber('commande');
+    Route::put('commandes-fournisseur/{commande}', [\App\Http\Controllers\CommandeFournisseurController::class, 'update'])->whereNumber('commande');
+    Route::delete('commandes-fournisseur/{commande}', [\App\Http\Controllers\CommandeFournisseurController::class, 'destroy'])->whereNumber('commande');
+    Route::post('commandes-fournisseur/{commande}/lignes', [\App\Http\Controllers\CommandeFournisseurLigneController::class, 'store'])->whereNumber('commande');
+    Route::put('commandes-fournisseur/{commande}/lignes/{ligne}', [\App\Http\Controllers\CommandeFournisseurLigneController::class, 'update'])->whereNumber('commande')->whereNumber('ligne');
+    Route::delete('commandes-fournisseur/{commande}/lignes/{ligne}', [\App\Http\Controllers\CommandeFournisseurLigneController::class, 'destroy'])->whereNumber('commande')->whereNumber('ligne');
+});

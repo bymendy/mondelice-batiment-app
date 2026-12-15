@@ -12,7 +12,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * Fiche minimale au lot F1 : coordonnées et remise par défaut, appliquée aux
  * fournitures qui n'ont pas leur propre remise. Le module Achats l'enrichira.
- * Les commandes fournisseur (`purchase_orders.supplier_id`) pointent dessus.
+ * Les commandes fournisseur (`commandes_fournisseur.fournisseur_id`, tâche 3.10)
+ * pointent dessus : un fournisseur qui a des commandes ne s'efface plus de la base.
  *
  * @property int $id
  * @property string $tenant_id
