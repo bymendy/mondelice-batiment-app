@@ -8,6 +8,7 @@ use App\Models\CommandeFournisseurLigne;
 use App\Models\Devis;
 use App\Models\Fourniture;
 use App\Models\LigneDevis;
+use App\Models\Stock;
 
 /**
  * Besoins en fournitures d'un chantier (tâche 3.10, lot A3, règles du
@@ -31,6 +32,9 @@ use App\Models\LigneDevis;
  *  - Déjà commandé : les lignes des commandes du chantier pour la même
  *    fourniture, brouillons compris, commandes annulées et reliquats
  *    abandonnés exclus.
+ *
+ *  - En stock (lot A4) : la quantité en stock de la fourniture, pour
+ *    information. Elle ne change pas le reste à commander.
  *
  * Rien n'est enregistré : les besoins sont recalculés à chaque lecture.
  */
@@ -98,6 +102,7 @@ final class BesoinsChantier
             ->get()
             ->keyBy(fn (Fourniture $f): int => (int) $f->getKey());
         $commande = self::dejaCommande($chantier);
+        $enStock = Stock::query()->whereIn('fourniture_id', $fournitures->keys()->all())->pluck('quantite', 'fourniture_id');
 
         $liste = [];
         foreach ($besoins as $cle => $besoin) {
@@ -122,6 +127,8 @@ final class BesoinsChantier
                 'quantite_besoin' => self::nombre($necessaire),
                 'quantite_commandee' => self::nombre($deja),
                 'reste_a_commander' => self::nombre(max(round($necessaire - $deja, 4), 0.0)),
+                // Lot A4, pour information : ce que l'entreprise a déjà en stock (rien pour une fourniture libre).
+                'quantite_en_stock' => $besoin['fourniture_id'] === null ? null : self::nombre((float) ($enStock[$besoin['fourniture_id']] ?? 0)),
                 'prix_achat_ht' => $prix === null ? null : self::nombre($prix),
                 'fournisseur' => $fournisseur === null ? null : [
                     'id' => $fournisseur->getKey(),

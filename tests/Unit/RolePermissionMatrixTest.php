@@ -41,6 +41,7 @@ class RolePermissionMatrixTest extends TestCase
             'situations_travaux.voir', 'situations_travaux.creer', 'situations_travaux.modifier', 'situations_travaux.supprimer',
             'factures.voir', 'factures.creer', 'factures.modifier', 'factures.supprimer', 'factures.valider',
             'commandes_fournisseur.voir', 'commandes_fournisseur.creer', 'commandes_fournisseur.modifier', 'commandes_fournisseur.supprimer',
+            'stock.voir', 'stock.gerer',
             'planning.voir', 'planning.creer', 'planning.modifier', 'planning.supprimer',
             'pointages.voir', 'pointages.creer', 'pointages.modifier', 'pointages.supprimer', 'pointages.corriger',
             'tickets_sav.voir', 'tickets_sav.creer', 'tickets_sav.modifier', 'tickets_sav.supprimer', 'tickets_sav.cloturer',
@@ -66,6 +67,7 @@ class RolePermissionMatrixTest extends TestCase
             'situations_travaux.voir', 'situations_travaux.creer', 'situations_travaux.modifier', 'situations_travaux.supprimer',
             'factures.voir',
             'commandes_fournisseur.voir', 'commandes_fournisseur.creer', 'commandes_fournisseur.modifier', 'commandes_fournisseur.supprimer',
+            'stock.voir', 'stock.gerer',
             'planning.voir', 'planning.creer', 'planning.modifier', 'planning.supprimer',
             'pointages.voir',
             'tickets_sav.voir', 'tickets_sav.creer', 'tickets_sav.modifier', 'tickets_sav.supprimer', 'tickets_sav.cloturer',
@@ -75,7 +77,7 @@ class RolePermissionMatrixTest extends TestCase
             'clients.voir', 'clients.creer', 'clients.modifier', 'contacts.voir', 'contacts.creer', 'contacts.modifier',
             'devis.voir', 'devis.voir_marge', 'chantiers.voir', 'situations_travaux.voir',
             'factures.voir', 'factures.creer', 'factures.modifier', 'factures.supprimer', 'factures.valider',
-            'commandes_fournisseur.voir',
+            'commandes_fournisseur.voir', 'stock.voir',
             'bibliotheque.consulter', 'bibliotheque.voir_prix_achat',
             'parametres.gerer', 'alertes.seuils.recevoir',
             'planning.voir',
@@ -164,7 +166,7 @@ class RolePermissionMatrixTest extends TestCase
             ->sort()
             ->values();
 
-        $this->assertEquals(73, $unionFromMatrix->count());
-        $this->assertEquals(73, \Spatie\Permission\Models\Permission::count());
+        $this->assertEquals(75, $unionFromMatrix->count());
+        $this->assertEquals(75, \Spatie\Permission\Models\Permission::count());
     }
 }

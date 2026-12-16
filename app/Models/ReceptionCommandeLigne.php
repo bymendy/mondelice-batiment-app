@@ -10,17 +10,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Ce qui est reçu d'une ligne de commande lors d'une réception (tâche 3.10,
  * lot A2).
  *
- * `destination` dit où va la marchandise : `chantier` (le chantier de la
- * commande : le montant s'ajoute à son coût réel) ou `stock` (le lot A4
- * créera l'entrée de stock). `montant_ht` est figé : quantité reçue × prix
- * de la commande.
+ * `destination` dit où va la marchandise :
+ *  - `chantier` : le chantier de la commande ; le montant s'ajoute à son coût réel ;
+ *  - `stock` : une entrée de stock est créée (lot A4). Réservé aux fournitures
+ *    de la Base ;
+ *  - `hors_stock` : ni l'un ni l'autre. Pour une commande sans chantier,
+ *    quand la marchandise n'entre pas en stock (ligne libre, par exemple).
+ * `montant_ht` est figé : quantité reçue × prix de la commande.
  *
  * @property int $id
  * @property string $tenant_id
  * @property int $reception_commande_id
  * @property int $commande_fournisseur_ligne_id
  * @property string $quantite
- * @property string $destination chantier | stock
+ * @property string $destination chantier | stock | hors_stock
  * @property string $montant_ht
  */
 class ReceptionCommandeLigne extends Model
@@ -30,6 +33,10 @@ class ReceptionCommandeLigne extends Model
     public const CHANTIER = 'chantier';
 
     public const STOCK = 'stock';
+
+    public const HORS_STOCK = 'hors_stock';
+
+    public const DESTINATIONS = [self::CHANTIER, self::STOCK, self::HORS_STOCK];
 
     protected $table = 'reception_commande_lignes';
 

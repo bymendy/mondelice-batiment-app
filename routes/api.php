@@ -437,3 +437,15 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::get('chantiers/{chantier}/besoins-fournitures', [\App\Http\Controllers\BesoinsChantierController::class, 'index'])->whereNumber('chantier');
     Route::post('chantiers/{chantier}/commandes-depuis-besoins', [\App\Http\Controllers\BesoinsChantierController::class, 'commander'])->whereNumber('chantier');
 });
+
+/**
+ * Tâche 3.10, lot A4 : le stock des fournitures. Lire demande stock.voir ;
+ * enregistrer un mouvement demande stock.gerer (contrôlées dans le
+ * contrôleur). Un mouvement ne se modifie pas et ne s'efface pas.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('stock', [\App\Http\Controllers\StockController::class, 'index']);
+    Route::get('stock/mouvements', [\App\Http\Controllers\StockController::class, 'mouvements']);
+    Route::post('stock/mouvements', [\App\Http\Controllers\StockController::class, 'store']);
+    Route::get('stock/{fourniture}', [\App\Http\Controllers\StockController::class, 'show'])->whereNumber('fourniture');
+});

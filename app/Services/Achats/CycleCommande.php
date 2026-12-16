@@ -8,6 +8,7 @@ use App\Models\ReceptionCommande;
 use App\Models\ReceptionCommandeLigne;
 use App\Models\User;
 use App\Services\Devis\AutomatisationsDevis;
+use App\Services\Stock\GestionStock;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -29,13 +30,26 @@ use Illuminate\Validation\ValidationException;
  *
  * Une commande peut être livrée en plusieurs fois. On ne reçoit jamais plus
  * que ce qui est commandé. Chaque ligne reçue dit sa destination : le
- * chantier de la commande, ou le stock. « Annulée » est définitif ; une
- * commande reçue en partie ne s'annule pas, on solde son reliquat.
+ * chantier de la commande, le stock, ou « hors stock ». « Annulée » est
+ * définitif ; une commande reçue en partie ne s'annule pas, on solde son
+ * reliquat.
+ *
+ * Lot A4 : une ligne reçue vers le stock crée une entrée de stock, au prix
+ * de la commande. Seule une fourniture de la Base, non archivée, entre en
+ * stock. Annuler la réception annule l'entrée, sauf si la marchandise est
+ * déjà sortie.
  *
  * Chaque action s'écrit au journal, dans la même transaction.
  */
 class CycleCommande
 {
+    /**
+     * @param GestionStock $stock
+     */
+    public function __construct(private readonly GestionStock $stock)
+    {
+    }
+
     /**
      * Actions possibles sur une commande, selon son statut, pour que
      * l'interface ne propose que celles-là.
@@ -177,8 +191,7 @@ class CycleCommande
         }
 
         // Chaque ligne reçue : elle appartient à la commande, sa destination est possible, et le total ne dépasse pas le commandé.
-        $lignes = $commande->lignes()->get()->keyBy(fn (CommandeFournisseurLigne $l): int => (int) $l->getKey());
-        $defaut = $commande->chantier_id !== null ? ReceptionCommandeLigne::CHANTIER : ReceptionCommandeLigne::STOCK;
+        $lignes = $commande->lignes()->with('fourniture')->get()->keyBy(fn (CommandeFournisseurLigne $l): int => (int) $l->getKey());
         $recu = [];
         $cumul = [];
         foreach (array_values($donnees['lignes']) as $rang => $entree) {
@@ -189,9 +202,22 @@ class CycleCommande
                 continue;
             }
 
+            // Lot A4 : seule une fourniture de la Base, non archivée, entre en stock.
+            $stockable = $ligne->fourniture_id !== null && $ligne->fourniture !== null && ! $ligne->fourniture->trashed();
+            $defaut = match (true) {
+                $commande->chantier_id !== null => ReceptionCommandeLigne::CHANTIER,
+                $stockable => ReceptionCommandeLigne::STOCK,
+                default => ReceptionCommandeLigne::HORS_STOCK,
+            };
             $destination = (string) ($entree['destination'] ?? $defaut);
             if ($destination === ReceptionCommandeLigne::CHANTIER && $commande->chantier_id === null) {
-                $erreurs["lignes.{$rang}.destination"] = 'Cette commande n\'a pas de chantier : la marchandise va au stock.';
+                $erreurs["lignes.{$rang}.destination"] = 'Cette commande n\'a pas de chantier : la marchandise va au stock, ou hors stock.';
+            } elseif ($destination === ReceptionCommandeLigne::HORS_STOCK && $commande->chantier_id !== null) {
+                $erreurs["lignes.{$rang}.destination"] = 'Cette commande a un chantier : la marchandise va au chantier, ou au stock.';
+            } elseif ($destination === ReceptionCommandeLigne::STOCK && ! $stockable) {
+                $erreurs["lignes.{$rang}.destination"] = $ligne->fourniture_id === null
+                    ? 'Seule une fourniture de la Base entre en stock. Cette ligne est libre : créez d\'abord la fourniture dans la Base.'
+                    : 'Cette fourniture est archivée : elle ne peut plus entrer en stock.';
             }
 
             $quantite = round((float) $entree['quantite'], 4);
@@ -234,6 +260,9 @@ class CycleCommande
                     'destination' => $destination,
                 ]);
                 $entree->forceFill(['reception_commande_id' => $reception->getKey(), 'montant_ht' => $part])->save();
+                if ($destination === ReceptionCommandeLigne::STOCK) {
+                    $this->stock->entrerParReception($entree, $ligne, $jour, $auteur);
+                }
                 $montant += $part;
                 $resume[] = ['ligne_id' => $ligne->getKey(), 'designation' => $ligne->designation, 'quantite' => $quantite, 'destination' => $destination];
             }
@@ -284,6 +313,10 @@ class CycleCommande
 
         DB::transaction(function () use ($commande, $reception, $motif, $auteur): void {
             $reception->forceFill(['annulee_le' => now(), 'annulee_par' => $auteur?->getKey(), 'annulee_motif' => $motif])->save();
+            // Lot A4 : ce qui était entré en stock en ressort ; refusé si la marchandise est déjà sortie.
+            foreach ($reception->lignes()->where('destination', ReceptionCommandeLigne::STOCK)->get() as $recue) {
+                $this->stock->annulerEntreeDeReception($recue, $motif, $auteur);
+            }
             $this->recalculer($commande, $auteur);
 
             activity()

@@ -7,6 +7,7 @@ use App\Models\Chantier;
 use App\Models\Client;
 use App\Models\CommandeFournisseur;
 use App\Models\Fournisseur;
+use App\Models\Fourniture;
 use App\Models\ReceptionCommande;
 use App\Models\Tenant;
 use App\Models\User;
@@ -70,6 +71,8 @@ class CommandesFournisseurCycleTest extends TestCase
 
     /**
      * Commande de deux lignes : 100 sacs à 8 € et 40 m² à 25 €, soit 1 800 € HT.
+     * Les sacs viennent de la Base (ils peuvent entrer en stock, lot A4) ; le
+     * carrelage est une ligne libre.
      *
      * @return array{0: int, 1: int, 2: int} La commande, la ligne des sacs, la ligne du carrelage.
      */
@@ -78,8 +81,12 @@ class CommandesFournisseurCycleTest extends TestCase
         $id = (int) $this->agirEn($this->conducteur)->postJson('/api/commandes-fournisseur', array_filter([
             'fournisseur_id' => $this->fournisseur, 'chantier_id' => $chantier,
         ]))->assertCreated()->json('id');
+        $ciment = (int) $this->chez(fn () => Fourniture::query()->firstOrCreate(['reference' => 'CIM-35'], [
+            'fournisseur_id' => $this->fournisseur, 'designation' => 'Ciment gris 35 kg', 'unite' => 'sac',
+            'prix_achat_ht' => 8, 'prix_vente_ht' => 12, 'prix_vente_saisi' => true,
+        ])->id);
         $this->agirEn($this->conducteur)->postJson("/api/commandes-fournisseur/{$id}/lignes", [
-            'designation' => 'Ciment gris 35 kg', 'unite' => 'sac', 'quantite' => 100, 'prix_unitaire_ht' => 8,
+            'fourniture_id' => $ciment, 'quantite' => 100,
         ])->assertCreated();
         $lignes = $this->agirEn($this->conducteur)->postJson("/api/commandes-fournisseur/{$id}/lignes", [
             'designation' => 'Carrelage 60 × 60', 'unite' => 'm²', 'quantite' => 40, 'prix_unitaire_ht' => 25,
@@ -263,7 +270,8 @@ class CommandesFournisseurCycleTest extends TestCase
         $this->recevoir($id, [['ligne_id' => $sacs, 'quantite' => 90]])->assertCreated();
         $this->recevoir($id, [['ligne_id' => $sacs, 'quantite' => 11]])->assertUnprocessable()->assertJsonValidationErrors('lignes.0.quantite');
 
-        // La destination : sans chantier, la marchandise va au stock.
+        // La destination : sans chantier, la marchandise va au stock (fourniture de la Base) ou hors stock (ligne libre).
+        $this->recevoir($id, [['ligne_id' => $carrelage, 'quantite' => 1, 'destination' => 'stock']])->assertUnprocessable()->assertJsonValidationErrors('lignes.0.destination');
         $this->recevoir($id, [['ligne_id' => $sacs, 'quantite' => 1, 'destination' => 'chantier']])->assertUnprocessable()->assertJsonValidationErrors('lignes.0.destination');
         $this->recevoir($id, [['ligne_id' => $sacs, 'quantite' => 1, 'destination' => 'cave']])->assertUnprocessable()->assertJsonValidationErrors('lignes.0.destination');
         $this->recevoir($id, [['ligne_id' => $sacs, 'quantite' => 1]])->assertCreated()

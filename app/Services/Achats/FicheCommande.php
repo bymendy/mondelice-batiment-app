@@ -57,6 +57,9 @@ final class FicheCommande
                 ->sum(fn (ReceptionCommandeLigne $l): float => (float) $l->montant_ht), 2, '.', ''),
             'recu_stock_ht' => number_format((float) $recues->where('destination', ReceptionCommandeLigne::STOCK)
                 ->sum(fn (ReceptionCommandeLigne $l): float => (float) $l->montant_ht), 2, '.', ''),
+            // Lot A4 : reçu sans aller ni au chantier ni au stock (commande sans chantier, ligne libre).
+            'recu_hors_stock_ht' => number_format((float) $recues->where('destination', ReceptionCommandeLigne::HORS_STOCK)
+                ->sum(fn (ReceptionCommandeLigne $l): float => (float) $l->montant_ht), 2, '.', ''),
             'receptions' => $commande->receptions->map(fn (ReceptionCommande $r): array => self::reception($r))->all(),
         ]);
     }
@@ -77,6 +80,8 @@ final class FicheCommande
                 && (int) $fourniture->fournisseur_id !== (int) $commande->fournisseur_id,
             // Lot A2 : commandé, moins reçu, moins abandonné.
             'quantite_restante' => number_format($ligne->restant(), 4, '.', ''),
+            // Lot A4 : seule une fourniture de la Base, non archivée, peut être reçue vers le stock.
+            'stockable' => $fourniture !== null && ! $fourniture->trashed(),
         ]);
     }
 

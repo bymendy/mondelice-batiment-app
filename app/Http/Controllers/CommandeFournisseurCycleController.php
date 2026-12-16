@@ -95,8 +95,9 @@ class CommandeFournisseurCycleController extends Controller implements HasMiddle
      *
      * Corps : `recue_le` (aujourd'hui par défaut), `bon_livraison`, `notes`,
      * et `lignes` : pour chaque ligne livrée, `ligne_id`, `quantite` et
-     * `destination` (`chantier` ou `stock` ; par défaut le chantier de la
-     * commande, sinon le stock).
+     * `destination` (`chantier`, `stock` ou `hors_stock`). Par défaut : le
+     * chantier de la commande ; sans chantier, le stock pour une fourniture
+     * de la Base, et `hors_stock` pour une ligne libre.
      *
      * @param Request $request
      * @param CycleCommande $cycle
@@ -115,7 +116,7 @@ class CommandeFournisseurCycleController extends Controller implements HasMiddle
             'lignes' => ['required', 'array', 'min:1', 'max:500'],
             'lignes.*.ligne_id' => ['required', 'integer'],
             'lignes.*.quantite' => ['required', 'numeric', 'gt:0', 'max:99999999'],
-            'lignes.*.destination' => ['sometimes', 'nullable', Rule::in(['chantier', 'stock'])],
+            'lignes.*.destination' => ['sometimes', 'nullable', Rule::in(\App\Models\ReceptionCommandeLigne::DESTINATIONS)],
         ]);
         $cycle->recevoir($fiche, $donnees, $request->user());
 
