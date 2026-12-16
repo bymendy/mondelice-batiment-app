@@ -426,3 +426,14 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('commandes-fournisseur/{commande}/receptions/{reception}/annuler', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'annulerReception'])->whereNumber('commande')->whereNumber('reception');
     Route::post('commandes-fournisseur/{commande}/reliquat/solder', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'solderReliquat'])->whereNumber('commande');
 });
+
+/**
+ * Tâche 3.10, lot A3 : besoins en fournitures d'un chantier, et commandes
+ * préparées depuis ces besoins. Les permissions chantiers.voir,
+ * commandes_fournisseur.voir et commandes_fournisseur.creer sont contrôlées
+ * dans le contrôleur.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('chantiers/{chantier}/besoins-fournitures', [\App\Http\Controllers\BesoinsChantierController::class, 'index'])->whereNumber('chantier');
+    Route::post('chantiers/{chantier}/commandes-depuis-besoins', [\App\Http\Controllers\BesoinsChantierController::class, 'commander'])->whereNumber('chantier');
+});
