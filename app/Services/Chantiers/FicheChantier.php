@@ -36,6 +36,8 @@ final class FicheChantier
             'statut_famille' => StatutsChantier::famille($statut),
             // Tâche 3.9 : ce qui reste à compléter sur un chantier né d'un devis.
             'a_completer' => $chantier->adresse_chantier_id === null ? ['adresse_chantier_id'] : [],
+            // Tâche 3.10, lot A2 : ce qui est commandé et reçu pour le chantier, pour ceux qui voient les commandes.
+            'achats' => $utilisateur->can('commandes_fournisseur.voir') ? \App\Services\Achats\AchatsChantier::pour($chantier) : null,
             // Lot C2 : ce que l'utilisateur peut faire ensuite, s'il a le droit de modifier.
             'passages_possibles' => $utilisateur->can('chantiers.modifier') ? ChangementStatutChantier::possibles($chantier) : [],
             'historique_statuts' => ChantierStatut::query()

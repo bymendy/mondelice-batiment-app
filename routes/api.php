@@ -413,3 +413,16 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::put('commandes-fournisseur/{commande}/lignes/{ligne}', [\App\Http\Controllers\CommandeFournisseurLigneController::class, 'update'])->whereNumber('commande')->whereNumber('ligne');
     Route::delete('commandes-fournisseur/{commande}/lignes/{ligne}', [\App\Http\Controllers\CommandeFournisseurLigneController::class, 'destroy'])->whereNumber('commande')->whereNumber('ligne');
 });
+
+/**
+ * Tâche 3.10, lot A2 : statuts et réceptions d'une commande fournisseur
+ * (commandes_fournisseur.modifier, contrôlée dans le contrôleur).
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::post('commandes-fournisseur/{commande}/commander', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'commander'])->whereNumber('commande');
+    Route::post('commandes-fournisseur/{commande}/rouvrir', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'rouvrir'])->whereNumber('commande');
+    Route::post('commandes-fournisseur/{commande}/annuler', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'annuler'])->whereNumber('commande');
+    Route::post('commandes-fournisseur/{commande}/receptions', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'recevoir'])->whereNumber('commande');
+    Route::post('commandes-fournisseur/{commande}/receptions/{reception}/annuler', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'annulerReception'])->whereNumber('commande')->whereNumber('reception');
+    Route::post('commandes-fournisseur/{commande}/reliquat/solder', [\App\Http\Controllers\CommandeFournisseurCycleController::class, 'solderReliquat'])->whereNumber('commande');
+});

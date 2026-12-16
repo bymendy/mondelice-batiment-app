@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * change ensuite, comme une ligne de devis. Le prix est un prix net (pas de
  * remise par ligne). `total_ht` est calculé : quantité × prix unitaire.
  *
+ * Lot A2 : `quantite_recue` est la somme des réceptions non annulées ;
+ * `quantite_abandonnee` est le reliquat soldé. Leur somme ne dépasse jamais
+ * la quantité commandée. Elles sont posées par CycleCommande.
+ *
  * @property int $id
  * @property string $tenant_id
  * @property int $commande_fournisseur_id
@@ -27,6 +31,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $taux_tva
  * @property string $total_ht
  * @property int $ordre
+ * @property string $quantite_recue
+ * @property string $quantite_abandonnee
  */
 class CommandeFournisseurLigne extends Model
 {
@@ -56,6 +62,8 @@ class CommandeFournisseurLigne extends Model
         'prix_unitaire_ht' => 'decimal:4',
         'taux_tva' => 'decimal:2',
         'total_ht' => 'decimal:2',
+        'quantite_recue' => 'decimal:4',
+        'quantite_abandonnee' => 'decimal:4',
         'ordre' => 'integer',
     ];
 
@@ -73,6 +81,16 @@ class CommandeFournisseurLigne extends Model
     public function fourniture(): BelongsTo
     {
         return $this->belongsTo(Fourniture::class)->withTrashed();
+    }
+
+    /**
+     * Ce qui reste à recevoir : commandé, moins reçu, moins abandonné.
+     *
+     * @return float
+     */
+    public function restant(): float
+    {
+        return round(((float) $this->quantite) - ((float) $this->quantite_recue) - ((float) $this->quantite_abandonnee), 4);
     }
 
     /**
