@@ -106,6 +106,56 @@ class Parametre extends Model
             'regle' => 'integer|min:1|max:90',
             'permission' => 'pipeline.parametrer',
         ],
+        // Tache 3.10, lot A5 (16 decembre 2026) : qui voit et qui gere l'outillage. La Direction voit et
+        // gere toujours ; elle seule modifie ces reglages (parametres.seuils). Gerer suppose voir.
+        'outillage_voir_commercial' => [
+            'libelle' => 'Outillage : le rôle Commercial voit l\'outillage',
+            'defaut' => false,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
+        'outillage_voir_conducteur' => [
+            'libelle' => 'Outillage : le rôle Conducteur de travaux voit l\'outillage',
+            'defaut' => true,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
+        'outillage_voir_administratif' => [
+            'libelle' => 'Outillage : le rôle Administratif voit l\'outillage',
+            'defaut' => true,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
+        'outillage_voir_rh' => [
+            'libelle' => 'Outillage : le rôle Ressources Humaines voit l\'outillage',
+            'defaut' => false,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
+        'outillage_gerer_commercial' => [
+            'libelle' => 'Outillage : le rôle Commercial gère l\'outillage',
+            'defaut' => false,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
+        'outillage_gerer_conducteur' => [
+            'libelle' => 'Outillage : le rôle Conducteur de travaux gère l\'outillage',
+            'defaut' => true,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
+        'outillage_gerer_administratif' => [
+            'libelle' => 'Outillage : le rôle Administratif gère l\'outillage',
+            'defaut' => false,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
+        'outillage_gerer_rh' => [
+            'libelle' => 'Outillage : le rôle Ressources Humaines gère l\'outillage',
+            'defaut' => false,
+            'regle' => 'boolean',
+            'permission' => 'parametres.seuils',
+        ],
     ];
 
     /**
@@ -185,6 +235,15 @@ class Parametre extends Model
      */
     private static function apresEcriture(string $cle): void
     {
+        // Lot A5 : un changement des droits sur l'outillage est ecrit au journal.
+        if (str_starts_with($cle, 'outillage_')) {
+            activity()
+                ->causedBy(auth()->user())
+                ->event('reglage_outillage')
+                ->withProperties(['cle' => $cle, 'valeur' => self::lire($cle)])
+                ->log('Droits sur l\'outillage modifiés : ' . self::DEFINITIONS[$cle]['libelle'] . '.');
+        }
+
         if (in_array($cle, ['frais_generaux_fournitures', 'marge_fournitures_defaut'], true)) {
             \App\Services\Bibliotheque\PrixVenteFourniture::oublier();
             \App\Services\Bibliotheque\RecalculFournitures::apresChangementDeReglage();

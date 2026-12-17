@@ -449,3 +449,18 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('stock/mouvements', [\App\Http\Controllers\StockController::class, 'store']);
     Route::get('stock/{fourniture}', [\App\Http\Controllers\StockController::class, 'show'])->whereNumber('fourniture');
 });
+
+/**
+ * Tâche 3.10, lot A5 : l'outillage. Les droits ne sont pas des permissions :
+ * la Direction règle, rôle par rôle, qui voit et qui gère (DroitsOutillage,
+ * contrôlé dans le contrôleur).
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('outils', [\App\Http\Controllers\OutilController::class, 'index']);
+    Route::post('outils', [\App\Http\Controllers\OutilController::class, 'store']);
+    Route::get('outils/proposition', [\App\Http\Controllers\OutilController::class, 'proposition']);
+    Route::get('outils/{outil}', [\App\Http\Controllers\OutilController::class, 'show'])->whereNumber('outil');
+    Route::put('outils/{outil}', [\App\Http\Controllers\OutilController::class, 'update'])->whereNumber('outil');
+    Route::delete('outils/{outil}', [\App\Http\Controllers\OutilController::class, 'destroy'])->whereNumber('outil');
+    Route::post('outils/{outil}/evenements', [\App\Http\Controllers\OutilController::class, 'evenement'])->whereNumber('outil');
+});
