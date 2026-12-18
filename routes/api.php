@@ -464,3 +464,19 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::delete('outils/{outil}', [\App\Http\Controllers\OutilController::class, 'destroy'])->whereNumber('outil');
     Route::post('outils/{outil}/evenements', [\App\Http\Controllers\OutilController::class, 'evenement'])->whereNumber('outil');
 });
+
+/**
+ * Tâche 3.11, lot PL1 : le planning des interventions. Permissions
+ * planning.voir, planning.creer, planning.modifier et planning.supprimer
+ * (contrôlées dans le contrôleur). Celui qui voit le planning sans voir les
+ * chantiers (le Salarié terrain) ne voit que ses propres interventions.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('planning', [\App\Http\Controllers\InterventionController::class, 'index']);
+    Route::post('interventions', [\App\Http\Controllers\InterventionController::class, 'store']);
+    Route::get('interventions/{intervention}', [\App\Http\Controllers\InterventionController::class, 'show'])->whereNumber('intervention');
+    Route::put('interventions/{intervention}', [\App\Http\Controllers\InterventionController::class, 'update'])->whereNumber('intervention');
+    Route::delete('interventions/{intervention}', [\App\Http\Controllers\InterventionController::class, 'destroy'])->whereNumber('intervention');
+    Route::post('interventions/{intervention}/annuler', [\App\Http\Controllers\InterventionController::class, 'annuler'])->whereNumber('intervention');
+    Route::post('interventions/{intervention}/realiser', [\App\Http\Controllers\InterventionController::class, 'realiser'])->whereNumber('intervention');
+});

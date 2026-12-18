@@ -40,6 +40,8 @@ final class FicheChantier
             'achats' => $utilisateur->can('commandes_fournisseur.voir') ? \App\Services\Achats\AchatsChantier::pour($chantier) : null,
             // Tâche 3.10, lot A5 : les outils qui se trouvent sur le chantier, pour ceux qui voient l'outillage.
             'outils' => \App\Services\Outillage\DroitsOutillage::voit($utilisateur) ? \App\Services\Outillage\FicheOutil::duChantier($chantier) : null,
+            // Tâche 3.11, lot PL1 : les interventions à venir du chantier, pour ceux qui voient le planning.
+            'interventions' => $utilisateur->can('planning.voir') ? \App\Services\Planning\FichePlanning::duChantier($chantier) : null,
             // Lot C2 : ce que l'utilisateur peut faire ensuite, s'il a le droit de modifier.
             'passages_possibles' => $utilisateur->can('chantiers.modifier') ? ChangementStatutChantier::possibles($chantier) : [],
             'historique_statuts' => ChantierStatut::query()

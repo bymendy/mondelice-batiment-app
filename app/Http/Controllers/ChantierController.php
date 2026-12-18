@@ -195,6 +195,12 @@ class ChantierController extends Controller implements HasMiddleware
                 'chantier' => 'Seul un chantier encore « Créé » se supprime. Ce chantier a commencé son parcours : annulez-le.',
             ]);
         }
+        // Tâche 3.11, lot PL1 : un chantier qui a des interventions ne s'efface pas.
+        if (\App\Models\Intervention::query()->where('chantier_id', $fiche->getKey())->exists()) {
+            throw ValidationException::withMessages([
+                'chantier' => 'Ce chantier a des interventions au planning : il ne se supprime pas. Annulez-le.',
+            ]);
+        }
 
         $fiche->delete();
 
