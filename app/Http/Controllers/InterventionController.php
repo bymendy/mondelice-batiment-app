@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  *  - « Le sien » : celui qui voit le planning sans voir les chantiers (le
  *    Salarié terrain) ne voit que ses propres interventions. Les filtres
  *    par personne sont ignorés pour lui ; l'intervention d'un autre répond 404.
+ *  - Lot PL2 : la vue du planning donne aussi les absences (congés
+ *    validés) ; une intervention pendant un congé validé est en conflit.
  *  - Les règles sont dans GestionPlanning.
  */
 class InterventionController extends Controller implements HasMiddleware
@@ -35,6 +37,12 @@ class InterventionController extends Controller implements HasMiddleware
         . 'SELECT 1 FROM interventions autre WHERE autre.tenant_id = interventions.tenant_id '
         . 'AND autre.utilisateur_id = interventions.utilisateur_id AND autre.id <> interventions.id '
         . "AND autre.statut <> 'annulee' AND autre.debut_le < interventions.fin_le AND autre.fin_le > interventions.debut_le)) AS en_conflit";
+
+    /** Lot PL2 : la personne a-t-elle un congé validé sur ce créneau ? */
+    private const ABSENT = "(interventions.statut <> 'annulee' AND EXISTS ("
+        . 'SELECT 1 FROM conges WHERE conges.tenant_id = interventions.tenant_id '
+        . "AND conges.utilisateur_id = interventions.utilisateur_id AND conges.statut = 'validee' "
+        . 'AND conges.debut_le < interventions.fin_le AND conges.fin_le > interventions.debut_le)) AS absent';
 
     /**
      * @return array<int, Middleware>
@@ -88,6 +96,7 @@ class InterventionController extends Controller implements HasMiddleware
         $requete = Intervention::query()
             ->select('interventions.*')
             ->selectRaw(self::EN_CONFLIT)
+            ->selectRaw(self::ABSENT)
             ->with(self::RELATIONS)
             ->where('debut_le', '<', $fin)
             ->where('fin_le', '>', $debut);
@@ -114,8 +123,15 @@ class InterventionController extends Controller implements HasMiddleware
             'au' => $au->toDateString(),
             'perimetre' => FichePlanning::voitTout($lecteur) ? 'tout' : 'le_sien',
             'interventions' => $interventions->map(
-                fn (Intervention $i): array => FichePlanning::intervention($i, $lecteur, (bool) $i->getAttribute('en_conflit'), true)
+                fn (Intervention $i): array => FichePlanning::intervention($i, $lecteur, (bool) $i->getAttribute('en_conflit'), true, (bool) $i->getAttribute('absent'))
             )->all(),
+            // Lot PL2 : qui est absent sur la période (congés validés), sans le type du congé.
+            'absences' => \App\Services\Planning\FicheConge::absences(
+                $lecteur,
+                $debut,
+                $fin,
+                FichePlanning::voitTout($lecteur) && ($donnees['utilisateur_id'] ?? null) !== null ? (int) $donnees['utilisateur_id'] : null
+            ),
         ]);
     }
 

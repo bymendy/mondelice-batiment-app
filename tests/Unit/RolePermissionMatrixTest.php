@@ -49,6 +49,7 @@ class RolePermissionMatrixTest extends TestCase
             'logs.voir',
             'parametres.gerer', 'parametres.seuils', 'pipeline.parametrer',
             'alertes.seuils.recevoir',
+            'conges.valider',
         ],
         'Commercial' => [
             'clients.voir', 'contacts.voir', 'clients.creer', 'contacts.creer', 'clients.modifier', 'contacts.modifier', 'clients.supprimer', 'contacts.supprimer',
@@ -90,6 +91,7 @@ class RolePermissionMatrixTest extends TestCase
         ],
         'Ressources Humaines' => [
             'pointages.voir', 'pointages.creer', 'pointages.corriger',
+            'conges.valider',
         ],
     ];
 
@@ -166,7 +168,7 @@ class RolePermissionMatrixTest extends TestCase
             ->sort()
             ->values();
 
-        $this->assertEquals(75, $unionFromMatrix->count());
-        $this->assertEquals(75, \Spatie\Permission\Models\Permission::count());
+        $this->assertEquals(76, $unionFromMatrix->count());
+        $this->assertEquals(76, \Spatie\Permission\Models\Permission::count());
     }
 }

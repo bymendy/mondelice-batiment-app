@@ -156,6 +156,13 @@ class Parametre extends Model
             'regle' => 'boolean',
             'permission' => 'parametres.seuils',
         ],
+        // Tache 3.11, lot PL2 (18 decembre 2026) : l'heure ou se coupe une demi-journee de conge.
+        // Chaque conge garde l'heure en vigueur le jour de sa demande.
+        'conges_heure_coupure' => [
+            'libelle' => 'Congés : heure de coupure d\'une demi-journée (« le matin seulement » libère la personne à partir de cette heure)',
+            'defaut' => '12:00',
+            'regle' => 'in:11:00,11:30,12:00,12:30,13:00,13:30,14:00',
+        ],
     ];
 
     /**
@@ -235,6 +242,15 @@ class Parametre extends Model
      */
     private static function apresEcriture(string $cle): void
     {
+        // Lot PL2 : un changement de l'heure de coupure des conges est ecrit au journal.
+        if ($cle === 'conges_heure_coupure') {
+            activity()
+                ->causedBy(auth()->user())
+                ->event('reglage_conges')
+                ->withProperties(['cle' => $cle, 'valeur' => self::lire($cle)])
+                ->log('Heure de coupure d\'une demi-journée de congé modifiée.');
+        }
+
         // Lot A5 : un changement des droits sur l'outillage est ecrit au journal.
         if (str_starts_with($cle, 'outillage_')) {
             activity()

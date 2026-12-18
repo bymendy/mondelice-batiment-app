@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  *    (interventions non annulées). C'est un avertissement : sans
  *    confirmation, la réponse est 409 ; avec, l'intervention est
  *    enregistrée et le conflit est écrit au journal.
+ *  - Lot PL2 : planifier une personne pendant un congé validé donne le
+ *    même avertissement. L'absence est dite sans son type.
  *  - Seule une intervention planifiée se modifie, s'annule (motif) ou se
  *    marque réalisée (quand son créneau a commencé).
  *  - Seule une intervention planifiée et à venir se supprime.
@@ -67,16 +69,21 @@ class GestionPlanning
         $equipe = $this->personnes($personnes, (string) $chantier->tenant_id);
 
         $conflits = [];
+        $absences = [];
         foreach ($equipe as $personne) {
             $trouves = $this->conflits((int) $personne->getKey(), $debut, $fin, null);
             if ($trouves->isNotEmpty()) {
                 $conflits[(int) $personne->getKey()] = $trouves;
             }
+            $conges = GestionConges::absencesPendant((int) $personne->getKey(), $debut, $fin);
+            if ($conges->isNotEmpty()) {
+                $absences[(int) $personne->getKey()] = $conges;
+            }
         }
-        $this->exigerConfirmation($conflits, $equipe->keyBy(fn (User $u): int => (int) $u->getKey()), $confirmation);
+        $this->exigerConfirmation($conflits, $equipe->keyBy(fn (User $u): int => (int) $u->getKey()), $confirmation, $absences);
 
-        return DB::transaction(function () use ($chantier, $equipe, $debut, $fin, $notes, $auteur, $conflits): Collection {
-            return $equipe->map(function (User $personne) use ($chantier, $debut, $fin, $notes, $auteur, $conflits): Intervention {
+        return DB::transaction(function () use ($chantier, $equipe, $debut, $fin, $notes, $auteur, $conflits, $absences): Collection {
+            return $equipe->map(function (User $personne) use ($chantier, $debut, $fin, $notes, $auteur, $conflits, $absences): Intervention {
                 $intervention = new Intervention([
                     'chantier_id' => $chantier->getKey(),
                     'utilisateur_id' => $personne->getKey(),
@@ -93,8 +100,10 @@ class GestionPlanning
                     ->event('created')
                     ->withProperties($this->proprietes($intervention) + [
                         // Un conflit confirmé reste visible dans le journal.
-                        'conflit_confirme' => $enConflit->isNotEmpty(),
+                        'conflit_confirme' => $enConflit->isNotEmpty() || isset($absences[(int) $personne->getKey()]),
                         'en_conflit_avec' => $enConflit->map(fn (Intervention $i): int => (int) $i->getKey())->values()->all(),
+                        // Lot PL2 : planifiée pendant un congé validé, en connaissance de cause.
+                        'pendant_absence' => isset($absences[(int) $personne->getKey()]),
                     ])
                     ->log(sprintf('Intervention planifiée : %s sur le chantier %s.', $personne->name, $chantier->numero));
 
@@ -139,12 +148,18 @@ class GestionPlanning
         $personneId = (int) ($personne?->getKey() ?? $intervention->utilisateur_id);
         $bouge = $personneId !== (int) $intervention->utilisateur_id || ! $debut->equalTo($intervention->debut_le) || ! $fin->equalTo($intervention->fin_le);
         $trouves = $bouge ? $this->conflits($personneId, $debut, $fin, (int) $intervention->getKey()) : collect();
-        if ($trouves->isNotEmpty()) {
+        $conges = $bouge ? GestionConges::absencesPendant($personneId, $debut, $fin) : collect();
+        if ($trouves->isNotEmpty() || $conges->isNotEmpty()) {
             $qui = $personne ?? $intervention->utilisateur;
-            $this->exigerConfirmation([$personneId => $trouves], collect([$personneId => $qui]), $confirmation);
+            $this->exigerConfirmation(
+                $trouves->isNotEmpty() ? [$personneId => $trouves] : [],
+                collect([$personneId => $qui]),
+                $confirmation,
+                $conges->isNotEmpty() ? [$personneId => $conges] : []
+            );
         }
 
-        return DB::transaction(function () use ($intervention, $donnees, $debut, $fin, $trouves, $auteur): Intervention {
+        return DB::transaction(function () use ($intervention, $donnees, $debut, $fin, $trouves, $conges, $auteur): Intervention {
             $avant = $this->proprietes($intervention);
             $intervention->fill(array_intersect_key($donnees, array_flip(['chantier_id', 'utilisateur_id', 'notes'])));
             $intervention->fill(['debut_le' => $debut, 'fin_le' => $fin]);
@@ -165,8 +180,9 @@ class GestionPlanning
                     'apres' => $changes,
                     // Les notes ne sont pas recopiées au journal.
                     'notes_modifiees' => $notes,
-                    'conflit_confirme' => $trouves->isNotEmpty(),
+                    'conflit_confirme' => $trouves->isNotEmpty() || $conges->isNotEmpty(),
                     'en_conflit_avec' => $trouves->map(fn (Intervention $i): int => (int) $i->getKey())->values()->all(),
+                    'pendant_absence' => $conges->isNotEmpty(),
                 ])
                 ->log('Intervention modifiée.');
 
@@ -296,21 +312,25 @@ class GestionPlanning
      * @param array<int, Collection<int, Intervention>> $conflits Par personne.
      * @param Collection<int, User|null> $equipe Par identifiant.
      * @param bool $confirmation
+     * @param array<int, Collection<int, \App\Models\Conge>> $absences Congés validés, par personne (lot PL2).
      * @return void
      *
      * @throws HttpResponseException 409 si un conflit n'est pas confirmé.
      */
-    private function exigerConfirmation(array $conflits, Collection $equipe, bool $confirmation): void
+    private function exigerConfirmation(array $conflits, Collection $equipe, bool $confirmation, array $absences = []): void
     {
-        if ($conflits === [] || $confirmation) {
+        if (($conflits === [] && $absences === []) || $confirmation) {
             return;
         }
 
         $detail = [];
-        foreach ($conflits as $personne => $interventions) {
+        foreach (array_unique(array_merge(array_keys($conflits), array_keys($absences))) as $personne) {
+            $interventions = $conflits[$personne] ?? collect();
             $qui = $equipe[$personne] ?? null;
             $detail[] = [
                 'utilisateur' => ['id' => $personne, 'name' => $qui?->name],
+                // Lot PL2 : la personne est absente sur ce créneau. Le type du congé n'est pas dit.
+                'absences' => ($absences[$personne] ?? collect())->map(fn (\App\Models\Conge $conge): array => array_diff_key(FicheConge::absence($conge), ['utilisateur' => true]))->values()->all(),
                 'interventions' => $interventions->map(fn (Intervention $i): array => [
                     'id' => $i->getKey(),
                     'chantier' => $i->chantier === null ? null : ['id' => $i->chantier->getKey(), 'numero' => $i->chantier->numero, 'titre' => $i->chantier->titre],
@@ -321,7 +341,7 @@ class GestionPlanning
         }
 
         throw new HttpResponseException(response()->json([
-            'message' => 'Conflit de planning : une personne est déjà planifiée sur ce créneau. Confirmez pour enregistrer quand même.',
+            'message' => 'Conflit de planning : une personne est déjà planifiée, ou absente, sur ce créneau. Confirmez pour enregistrer quand même.',
             'motif' => 'conflit_planning',
             'conflits' => $detail,
         ], 409));

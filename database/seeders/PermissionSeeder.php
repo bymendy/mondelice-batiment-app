@@ -53,6 +53,7 @@ class PermissionSeeder extends Seeder
             'parametres' => ['gerer', 'seuils'],
             'pipeline' => ['parametrer'],
             'alertes' => ['seuils.recevoir'],
+            'conges' => ['valider'], // tache 3.11, lot PL2 (18 decembre 2026)
         ];
 
         foreach ($modules as $module => $actions) {
@@ -94,6 +95,7 @@ class PermissionSeeder extends Seeder
                 'parametres' => ['gerer', 'seuils'],
                 'pipeline' => ['parametrer'],
                 'alertes' => ['seuils.recevoir'],
+                'conges' => ['valider'],
             ],
             'Commercial' => [
                 'clients' => ['voir', 'creer', 'modifier', 'supprimer'],
@@ -144,6 +146,7 @@ class PermissionSeeder extends Seeder
             ],
             'Ressources Humaines' => [
                 'pointages' => ['voir', 'creer', 'corriger'],
+                'conges' => ['valider'],
             ],
         ];
 

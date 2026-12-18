@@ -48,9 +48,10 @@ final class FichePlanning
      * @param User $lecteur
      * @param bool|null $enConflit Connu de la liste ; sinon, recherché.
      * @param bool $liste Dans une liste, les outils ne sont donnés qu'à celui qui ne voit que le sien.
+     * @param bool|null $absent Connu de la liste ; sinon, recherché (lot PL2).
      * @return array<string, mixed>
      */
-    public static function intervention(Intervention $intervention, User $lecteur, ?bool $enConflit = null, bool $liste = false): array
+    public static function intervention(Intervention $intervention, User $lecteur, ?bool $enConflit = null, bool $liste = false, ?bool $absent = null): array
     {
         $chantier = $intervention->chantier;
         $adresse = $chantier?->adresseChantier;
@@ -67,6 +68,9 @@ final class FichePlanning
             ->where('debut_le', '<', $intervention->fin_le)
             ->where('fin_le', '>', $intervention->debut_le)
             ->exists();
+        // Lot PL2 : la personne a-t-elle un congé validé sur ce créneau ?
+        $absent ??= $statut !== Intervention::ANNULEE && $intervention->utilisateur_id !== null
+            && GestionConges::absencesPendant((int) $intervention->utilisateur_id, $intervention->debut_le, $intervention->fin_le)->isNotEmpty();
 
         // Les outils du chantier : pour qui voit l'outillage, ou pour la personne affectée sur une intervention actuelle.
         $outils = null;
@@ -95,8 +99,10 @@ final class FichePlanning
                     : null,
             ],
             'notes' => $intervention->notes,
-            // La même personne est-elle planifiée ailleurs sur ce créneau ?
-            'en_conflit' => (bool) $enConflit,
+            // La même personne est-elle planifiée ailleurs sur ce créneau, ou absente ?
+            'en_conflit' => (bool) $enConflit || (bool) $absent,
+            // Lot PL2 : la personne a un congé validé sur ce créneau.
+            'absent' => (bool) $absent,
             'outils' => $outils,
             'annulee_motif' => $intervention->annulee_motif,
             'createur' => $tout ? $intervention->createur?->name : null,

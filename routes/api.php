@@ -480,3 +480,19 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('interventions/{intervention}/annuler', [\App\Http\Controllers\InterventionController::class, 'annuler'])->whereNumber('intervention');
     Route::post('interventions/{intervention}/realiser', [\App\Http\Controllers\InterventionController::class, 'realiser'])->whereNumber('intervention');
 });
+
+/**
+ * Tâche 3.11, lot PL2 : les demandes de congés. Poser un congé ne demande
+ * aucune permission ; décider demande conges.valider (contrôlée dans le
+ * contrôleur). Les absences ne disent que « absent », sans le type du congé.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('absences', [\App\Http\Controllers\CongeController::class, 'absences']);
+    Route::get('conges', [\App\Http\Controllers\CongeController::class, 'index']);
+    Route::post('conges', [\App\Http\Controllers\CongeController::class, 'store']);
+    Route::get('conges/{conge}', [\App\Http\Controllers\CongeController::class, 'show'])->whereNumber('conge');
+    Route::post('conges/{conge}/valider', [\App\Http\Controllers\CongeController::class, 'valider'])->whereNumber('conge');
+    Route::post('conges/{conge}/refuser', [\App\Http\Controllers\CongeController::class, 'refuser'])->whereNumber('conge');
+    Route::post('conges/{conge}/annuler', [\App\Http\Controllers\CongeController::class, 'annuler'])->whereNumber('conge');
+    Route::post('conges/{conge}/annulation', [\App\Http\Controllers\CongeController::class, 'annulation'])->whereNumber('conge');
+});
