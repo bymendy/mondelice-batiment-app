@@ -21,7 +21,7 @@ class Invoice extends Model
      */
     protected $fillable = [
         'construction_site_id',
-        'work_progress_statement_id',
+        'situation_travaux_id',
         'invoice_number',
         'type',
         'status',
@@ -46,10 +46,13 @@ class Invoice extends Model
     }
 
     /**
-     * @return BelongsTo<WorkProgressStatement, Invoice>
+     * La situation de travaux facturée (tâche 3.13 : la table `situations_travaux`
+     * remplace `work_progress_statements` ; cette table-ci sera reprise à la tâche 3.14).
+     *
+     * @return BelongsTo<SituationTravaux, Invoice>
      */
-    public function workProgressStatement(): BelongsTo
+    public function situationTravaux(): BelongsTo
     {
-        return $this->belongsTo(WorkProgressStatement::class);
+        return $this->belongsTo(SituationTravaux::class, 'situation_travaux_id');
     }
 }

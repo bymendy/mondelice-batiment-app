@@ -511,3 +511,18 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('pointages/{pointage}/corriger', [\App\Http\Controllers\PointageController::class, 'corriger'])->whereNumber('pointage');
     Route::post('pointages/{pointage}/annuler', [\App\Http\Controllers\PointageController::class, 'annuler'])->whereNumber('pointage');
 });
+
+/**
+ * Tâche 3.13 : les situations de travaux. Permissions situations_travaux.voir,
+ * .creer, .modifier (modifier, valider, annuler) et .supprimer, contrôlées
+ * dans le contrôleur. Une situation validée est figée.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('chantiers/{chantier}/situations', [\App\Http\Controllers\SituationTravauxController::class, 'index'])->whereNumber('chantier');
+    Route::post('chantiers/{chantier}/situations', [\App\Http\Controllers\SituationTravauxController::class, 'store'])->whereNumber('chantier');
+    Route::get('situations/{situation}', [\App\Http\Controllers\SituationTravauxController::class, 'show'])->whereNumber('situation');
+    Route::put('situations/{situation}', [\App\Http\Controllers\SituationTravauxController::class, 'update'])->whereNumber('situation');
+    Route::delete('situations/{situation}', [\App\Http\Controllers\SituationTravauxController::class, 'destroy'])->whereNumber('situation');
+    Route::post('situations/{situation}/valider', [\App\Http\Controllers\SituationTravauxController::class, 'valider'])->whereNumber('situation');
+    Route::post('situations/{situation}/annuler', [\App\Http\Controllers\SituationTravauxController::class, 'annuler'])->whereNumber('situation');
+});

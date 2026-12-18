@@ -44,6 +44,8 @@ final class FicheChantier
             'interventions' => $utilisateur->can('planning.voir') ? \App\Services\Planning\FichePlanning::duChantier($chantier) : null,
             // Tâche 3.12 : les heures pointées sur le chantier (pointages actifs), pour ceux qui les voient.
             'pointages' => \App\Services\Pointages\FichePointage::duChantier($chantier, $utilisateur),
+            // Tâche 3.13 : les situations de travaux validées et l'avancement du marché, pour ceux qui les voient.
+            'situations' => \App\Services\Situations\FicheSituation::duChantier($chantier, $utilisateur),
             // Lot C2 : ce que l'utilisateur peut faire ensuite, s'il a le droit de modifier.
             'passages_possibles' => $utilisateur->can('chantiers.modifier') ? ChangementStatutChantier::possibles($chantier) : [],
             'historique_statuts' => ChantierStatut::query()

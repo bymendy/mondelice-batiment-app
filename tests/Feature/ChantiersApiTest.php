@@ -121,7 +121,8 @@ class ChantiersApiTest extends TestCase
         // Les tables de la Phase 1 qui pointent vers un chantier ont suivi le renommage.
         // Tâche 3.10 : `purchase_orders` est devenue `commandes_fournisseur` (voir CommandesFournisseurApiTest).
         // Tâche 3.11 : `interventions` a été reprise, sa colonne s'appelle `chantier_id` (voir PlanningTest).
-        foreach (['work_progress_statements', 'invoices', 'sav_tickets'] as $table) {
+        // Tâche 3.13 : `work_progress_statements` est devenue `situations_travaux` (voir SituationsTravauxTest).
+        foreach (['invoices', 'sav_tickets'] as $table) {
             $this->assertSame('chantiers', $this->tableCible($table, 'construction_site_id'), "La table {$table} devrait pointer vers chantiers.");
         }
     }
