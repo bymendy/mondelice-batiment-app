@@ -271,6 +271,10 @@ class GestionPlanning
         if ((string) $intervention->statut !== Intervention::PLANIFIEE || ! $intervention->debut_le->greaterThan(now())) {
             throw ValidationException::withMessages(['intervention' => 'Seule une intervention planifiée et à venir se supprime. Sinon, annulez-la.']);
         }
+        // Tâche 3.12 : des heures pointées y sont rattachées.
+        if (\App\Models\Pointage::query()->where('intervention_id', $intervention->getKey())->exists()) {
+            throw ValidationException::withMessages(['intervention' => 'Cette intervention porte des pointages : elle ne se supprime pas. Annulez-la.']);
+        }
 
         DB::transaction(function () use ($intervention, $auteur): void {
             $proprietes = $this->proprietes($intervention);

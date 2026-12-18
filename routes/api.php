@@ -496,3 +496,18 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('conges/{conge}/annuler', [\App\Http\Controllers\CongeController::class, 'annuler'])->whereNumber('conge');
     Route::post('conges/{conge}/annulation', [\App\Http\Controllers\CongeController::class, 'annulation'])->whereNumber('conge');
 });
+
+/**
+ * Tâche 3.12 : les pointages d'heures. Permissions pointages.voir,
+ * pointages.creer, pointages.corriger, pointages.modifier (= corriger) et
+ * pointages.supprimer (= annuler), contrôlées dans le contrôleur. Rien n'est
+ * jamais modifié ni effacé : une correction crée un nouveau pointage.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('pointages', [\App\Http\Controllers\PointageController::class, 'index']);
+    Route::get('pointages/chantiers', [\App\Http\Controllers\PointageController::class, 'chantiers']);
+    Route::post('pointages', [\App\Http\Controllers\PointageController::class, 'store']);
+    Route::get('pointages/{pointage}', [\App\Http\Controllers\PointageController::class, 'show'])->whereNumber('pointage');
+    Route::post('pointages/{pointage}/corriger', [\App\Http\Controllers\PointageController::class, 'corriger'])->whereNumber('pointage');
+    Route::post('pointages/{pointage}/annuler', [\App\Http\Controllers\PointageController::class, 'annuler'])->whereNumber('pointage');
+});
