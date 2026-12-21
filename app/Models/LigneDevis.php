@@ -120,4 +120,17 @@ class LigneDevis extends Model
     {
         return $this->hasMany(LigneDevisComposant::class, 'ligne_devis_id')->orderBy('ordre')->orderBy('id');
     }
+
+    /**
+     * Le descriptif est un texte mis en forme : il est nettoyé à chaque écriture
+     * (liste fermée de balises, palette de quatre couleurs : voir TexteEnrichi).
+     *
+     * @return \Illuminate\Database\Eloquent\Casts\Attribute<string|null, string|null>
+     */
+    protected function descriptif(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            set: fn (mixed $valeur): ?string => $valeur === null ? null : \App\Support\TexteEnrichi::nettoyer((string) $valeur),
+        );
+    }
 }

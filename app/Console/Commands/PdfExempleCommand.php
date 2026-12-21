@@ -129,7 +129,7 @@ class PdfExempleCommand extends Command
         $lignes = collect([
             $ligne(1, null, ['libelle' => 'Installation de chantier', 'quantite' => 1, 'unite' => 'forfait', 'prix_unitaire_ht' => 350, 'taux_tva' => 20]),
             $ligne(2, 1, ['libelle' => 'Dépose de la baignoire et de la faïence', 'descriptif' => 'Y compris évacuation des gravats en déchetterie.', 'quantite' => 1, 'unite' => 'forfait', 'prix_unitaire_ht' => 480]),
-            $ligne(3, 2, ['libelle' => 'Pose d\'une douche à l\'italienne', 'descriptif' => 'Receveur extra-plat 90 x 120 cm, paroi fixe en verre 8 mm, mitigeur thermostatique.', 'quantite' => 1, 'prix_unitaire_ht' => 2450, 'remise_pct' => 5]),
+            $ligne(3, 2, ['libelle' => 'Pose d\'une douche à l\'italienne', 'descriptif' => 'Receveur extra-plat 90 x 120 cm, <strong>paroi fixe en verre 8 mm</strong>, mitigeur thermostatique. <span data-couleur="rouge">Délai de fabrication : 4 semaines.</span>', 'quantite' => 1, 'prix_unitaire_ht' => 2450, 'remise_pct' => 5]),
         ]);
         for ($i = 0; $i < $nombre; $i++) {
             $lignes->push($ligne(4 + $i, 2, [
@@ -142,7 +142,7 @@ class PdfExempleCommand extends Command
         $devis = (new Devis())->forceFill([
             'numero' => 'D-2026-0042', 'titre' => 'Rénovation de la salle de bain', 'statut' => 'en_preparation',
             'date_devis' => now()->toDateString(), 'date_expiration' => now()->addDays(30)->toDateString(), 'rang_version' => 2, 'validite_jours' => 30,
-            'commentaire_client' => "Madame Martin,\nvoici notre proposition pour votre salle de bain, comme convenu lors de notre visite.",
+            'commentaire_client' => "Madame Martin,\nvoici notre proposition pour votre salle de bain, <span data-couleur=\"marque\">comme convenu lors de notre visite</span>.",
             'dechets_quantite' => 2.5, 'dechets_unite' => 'm3', 'dechets_cout_ht' => 180,
         ]);
         $devis->setRelation('client', $client);

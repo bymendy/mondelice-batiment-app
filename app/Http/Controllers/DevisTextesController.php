@@ -71,8 +71,10 @@ class DevisTextesController extends Controller implements HasMiddleware
 
         foreach (['commentaire_client' => 2000, 'dechets_texte' => 4000] as $champ => $maximum) {
             if (array_key_exists($champ, $donnees)) {
-                $texte = BlocsTexte::nettoyer($donnees[$champ]);
-                if (mb_strlen($texte) > $maximum) {
+                // Le mot d'introduction au client accepte la mise en forme ; le texte des déchets reste du texte simple.
+                $riche = $champ === 'commentaire_client';
+                $texte = $riche ? \App\Support\TexteEnrichi::nettoyer($donnees[$champ]) : BlocsTexte::nettoyer($donnees[$champ]);
+                if (($riche ? \App\Support\TexteEnrichi::longueur($texte) : mb_strlen($texte)) > $maximum || strlen($texte) > \App\Support\TexteEnrichi::TAILLE_MAX) {
                     throw ValidationException::withMessages([$champ => sprintf('Ce texte dépasse %d caractères.', $maximum)]);
                 }
                 $donnees[$champ] = $texte === '' ? null : $texte;

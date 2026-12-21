@@ -65,6 +65,20 @@
     .mentions { margin-top: 12pt; }
     .mention { margin-bottom: 7pt; break-inside: avoid; page-break-inside: avoid; }
     .mention p { margin: 0; font-size: 8.5pt; color: #3a4350; white-space: pre-line; }
+    /* Texte mis en forme (TexteEnrichi) : liste fermée de balises, palette de quatre couleurs. */
+    .riche { white-space: pre-line; }
+    .riche p { margin: 0 0 2pt 0; }
+    .riche p:last-child { margin-bottom: 0; }
+    .riche ul, .riche ol { margin: 1pt 0 2pt 0; padding-left: 13pt; }
+    .riche li { margin: 0; }
+    .riche strong { font-weight: bold; }
+    .riche em { font-style: italic; }
+    .riche u { text-decoration: underline; }
+    .mention .riche { font-size: 8.5pt; color: #3a4350; }
+    [data-couleur="marque"] { color: #1f3a5f; }
+    [data-couleur="rouge"] { color: #b42318; }
+    [data-couleur="vert"] { color: #1a7f37; }
+    [data-couleur="gris"] { color: #6b7280; }
     .accord { margin-top: 12pt; border: 0.6pt solid #1f3a5f; padding: 8pt 10pt; break-inside: avoid; page-break-inside: avoid; }
     .accord-titre { font-weight: bold; color: #1f3a5f; font-size: 10.5pt; }
     .accord-consigne { font-size: 8.5pt; color: #3a4350; margin-bottom: 8pt; }
@@ -154,13 +168,14 @@
 @endif
 
 @if ($commentaire !== '')
-<div class="commentaire">{{ $commentaire }}</div>
+{{-- Les textes écrits avec {!! !!} sont nettoyés par TexteEnrichi::html() dans DocumentDevis. --}}
+<div class="commentaire"><div class="riche">{!! $commentaire !!}</div></div>
 @endif
 
 @if ($engagements !== null && $engagements['position'] === 'debut')
 <div class="engagements">
     <div class="etiquette">{{ $t['engagements'] }}</div>
-    <p>{{ $engagements['texte'] }}</p>
+    <div class="riche">{!! $engagements['texte'] !!}</div>
 </div>
 @endif
 
@@ -191,7 +206,7 @@
             <td class="designation">
                 <div class="ligne-libelle">{{ $ligne['libelle'] }}</div>
                 @if ($ligne['descriptif'] !== '')
-                <div class="ligne-descriptif">{{ $ligne['descriptif'] }}</div>
+                <div class="ligne-descriptif"><div class="riche">{!! $ligne['descriptif'] !!}</div></div>
                 @endif
                 @if ($ligne['emplacement'])
                 <div class="ligne-note">{{ $ligne['emplacement'] }}</div>
@@ -251,7 +266,7 @@
 @if ($engagements !== null && $engagements['position'] === 'fin')
 <div class="engagements fin">
     <div class="etiquette">{{ $t['engagements'] }}</div>
-    <p>{{ $engagements['texte'] }}</p>
+    <div class="riche">{!! $engagements['texte'] !!}</div>
 </div>
 @endif
 
@@ -261,7 +276,11 @@
     <div class="mention">
         <div class="etiquette">{{ $mention['titre'] }}</div>
         @foreach ($mention['textes'] as $texte)
+        @if (! empty($mention['riche']))
+        <div class="riche">{!! $texte !!}</div>
+        @else
         <p>{{ $texte }}</p>
+        @endif
         @endforeach
     </div>
     @endforeach

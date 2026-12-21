@@ -15,7 +15,9 @@ use Illuminate\Validation\ValidationException;
  *
  *  - Lecture : tout utilisateur connecté de l'entreprise.
  *  - Modification : `parametres.gerer` (Direction, Administratif).
- *  - Texte simple, 4 000 caractères au plus ; un bloc vide n'est pas imprimé.
+ *  - 4 000 caractères de texte au plus ; un bloc vide n'est pas imprimé.
+ *  - « Nos engagements » et les mentions libres acceptent la mise en forme et la
+ *    couleur (TexteEnrichi, 21 décembre 2026) ; la gestion des déchets reste du texte simple.
  *  - Chaque modification est journalisée, avec l'ancien et le nouveau texte.
  */
 class BlocTexteController extends Controller
@@ -61,8 +63,10 @@ class BlocTexteController extends Controller
             $avant = ['contenu' => (string) $bloc->contenu, 'position' => (string) $bloc->position];
 
             if (array_key_exists('contenu', $donnees[$type])) {
-                $contenu = BlocsTexte::nettoyer($donnees[$type]['contenu']);
-                if (mb_strlen($contenu) > BlocTexte::LONGUEUR_MAX) {
+                // « Nos engagements » et les mentions libres acceptent la mise en forme ; la gestion des déchets reste du texte simple.
+                $riche = in_array($type, BlocTexte::MISE_EN_FORME, true);
+                $contenu = $riche ? \App\Support\TexteEnrichi::nettoyer($donnees[$type]['contenu']) : BlocsTexte::nettoyer($donnees[$type]['contenu']);
+                if (($riche ? \App\Support\TexteEnrichi::longueur($contenu) : mb_strlen($contenu)) > BlocTexte::LONGUEUR_MAX || strlen($contenu) > \App\Support\TexteEnrichi::TAILLE_MAX) {
                     throw ValidationException::withMessages([
                         $type . '.contenu' => sprintf('Ce texte dépasse %d caractères.', BlocTexte::LONGUEUR_MAX),
                     ]);
@@ -99,6 +103,9 @@ class BlocTexteController extends Controller
     {
         return array_merge(BlocsTexte::tous(), [
             'longueur_max' => BlocTexte::LONGUEUR_MAX,
+            // Blocs qui acceptent la mise en forme, et palette des couleurs.
+            'mise_en_forme' => BlocTexte::MISE_EN_FORME,
+            'couleurs' => \App\Support\TexteEnrichi::COULEURS,
             'modifiable' => $request->user()->can('parametres.gerer'),
         ]);
     }

@@ -33,7 +33,8 @@ class LigneDevisRequest extends FormRequest
 
         return [
             'libelle' => array_merge($present, ['string', 'max:255']),
-            'descriptif' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            // Texte mis en forme : 5 000 caractères de texte, balises et couleur non comptées.
+            'descriptif' => ['sometimes', 'nullable', 'string', 'max:' . \App\Support\TexteEnrichi::TAILLE_MAX, \App\Support\TexteEnrichi::regleLongueur(5000, 'Le descriptif')],
             'dtu_reference' => ['sometimes', 'nullable', 'string', 'max:255'],
             'expression_metre' => ['sometimes', 'nullable', 'string', 'max:255'],
             'quantite' => array_merge($present, ['numeric', 'between:-9999999,9999999']),

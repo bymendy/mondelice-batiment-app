@@ -19,6 +19,7 @@ use App\Services\Entreprise\LabelsEntreprise;
 use App\Services\Entreprise\LogoEntreprise;
 use App\Services\Entreprise\ProfilEntreprise;
 use App\Support\FormatDocument;
+use App\Support\TexteEnrichi;
 use Illuminate\Support\Collection;
 
 /**
@@ -148,7 +149,8 @@ final class DocumentDevis
             'date' => $this->format->date($devis->date_devis),
             'validite' => $this->format->date($devis->date_expiration),
             'objet' => (string) $devis->titre,
-            'commentaire' => trim((string) $devis->commentaire_client),
+            // Texte mis en forme : nettoyé une seconde fois ici, écrit tel quel par la page.
+            'commentaire' => TexteEnrichi::html($devis->commentaire_client),
             'engagements' => $this->engagements($devis),
             'labels' => $this->labels,
             'cgv' => $this->annexeCgv($devis, $client),
@@ -314,7 +316,8 @@ final class DocumentDevis
 
         $ligne = fn (LigneDevis $l): array => [
             'libelle' => (string) $l->libelle,
-            'descriptif' => (string) $l->descriptif,
+            // Texte mis en forme : nettoyé une seconde fois ici, écrit tel quel par la page.
+            'descriptif' => TexteEnrichi::html($l->descriptif),
             'dtu' => $l->dtu_reference ? $this->t('reference_dtu', ['dtu' => (string) $l->dtu_reference]) : null,
             'emplacement' => $l->emplacement_id !== null && $libelles->has($l->emplacement_id)
                 ? $this->t('emplacement', ['libelle' => (string) $libelles[$l->emplacement_id]])
@@ -508,7 +511,8 @@ final class DocumentDevis
 
         // Mentions libres de l'entreprise, si le devis les affiche.
         if ($devis->mentions_libres_visible !== false && $this->bloc('mentions_libres') !== '') {
-            $mentions[] = ['titre' => $this->t('mentions.titre_libres'), 'textes' => [$this->bloc('mentions_libres')]];
+            // Seule mention mise en forme : les autres sont du texte simple, échappé par la page.
+            $mentions[] = ['titre' => $this->t('mentions.titre_libres'), 'textes' => [TexteEnrichi::html($this->bloc('mentions_libres'))], 'riche' => true];
         }
 
         return $mentions;
@@ -578,7 +582,7 @@ final class DocumentDevis
         }
 
         return [
-            'texte' => $this->bloc('engagements'),
+            'texte' => TexteEnrichi::html($this->bloc('engagements')),
             'position' => ($this->blocs['engagements']['position'] ?? 'fin') === 'debut' ? 'debut' : 'fin',
         ];
     }

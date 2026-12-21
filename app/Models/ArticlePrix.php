@@ -329,4 +329,17 @@ class ArticlePrix extends Model
             \App\Services\Bibliotheque\PrixVenteFourniture::fraisGenerauxPct()
         );
     }
+
+    /**
+     * Le descriptif de l'article est un texte mis en forme : il est nettoyé à chaque écriture
+     * (liste fermée de balises, palette de quatre couleurs : voir TexteEnrichi).
+     *
+     * @return \Illuminate\Database\Eloquent\Casts\Attribute<string|null, string|null>
+     */
+    protected function description(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            set: fn (mixed $valeur): ?string => $valeur === null ? null : \App\Support\TexteEnrichi::nettoyer((string) $valeur),
+        );
+    }
 }

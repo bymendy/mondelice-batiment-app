@@ -106,9 +106,9 @@ class DevisTextesTest extends TestCase
             ->assertJsonPath('mentions_libres.contenu', '')
             ->assertJsonPath('modifiable', true);
 
-        // Texte simple : les balises sont retirées.
+        // Mentions libres : mise en forme gardée, script retiré avec son contenu (21 décembre 2026).
         $this->agirEn($this->direction)->putJson('/api/entreprise/blocs-texte', ['mentions_libres' => ['contenu' => 'Devis <b>gratuit</b><script>alert(1)</script>.']])
-            ->assertOk()->assertJsonPath('mentions_libres.contenu', 'Devis gratuitalert(1).');
+            ->assertOk()->assertJsonPath('mentions_libres.contenu', 'Devis <strong>gratuit</strong>.');
 
         // Refus : trop long, position inconnue.
         $this->agirEn($this->direction)->putJson('/api/entreprise/blocs-texte', ['engagements' => ['contenu' => str_repeat('a', 4001)]])
