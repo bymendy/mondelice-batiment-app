@@ -526,3 +526,19 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('situations/{situation}/valider', [\App\Http\Controllers\SituationTravauxController::class, 'valider'])->whereNumber('situation');
     Route::post('situations/{situation}/annuler', [\App\Http\Controllers\SituationTravauxController::class, 'annuler'])->whereNumber('situation');
 });
+
+/**
+ * Tâche 3.14, lot A : les factures et les avoirs. Permissions factures.voir,
+ * .creer, .modifier et .supprimer (un brouillon), .valider (valider, émettre
+ * un avoir), contrôlées dans le contrôleur. Une facture émise est figée.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('factures', [\App\Http\Controllers\FactureController::class, 'index']);
+    Route::get('chantiers/{chantier}/factures', [\App\Http\Controllers\FactureController::class, 'duChantier'])->whereNumber('chantier');
+    Route::post('chantiers/{chantier}/factures', [\App\Http\Controllers\FactureController::class, 'store'])->whereNumber('chantier');
+    Route::get('factures/{facture}', [\App\Http\Controllers\FactureController::class, 'show'])->whereNumber('facture');
+    Route::put('factures/{facture}', [\App\Http\Controllers\FactureController::class, 'update'])->whereNumber('facture');
+    Route::delete('factures/{facture}', [\App\Http\Controllers\FactureController::class, 'destroy'])->whereNumber('facture');
+    Route::post('factures/{facture}/valider', [\App\Http\Controllers\FactureController::class, 'valider'])->whereNumber('facture');
+    Route::post('factures/{facture}/avoir', [\App\Http\Controllers\FactureController::class, 'avoir'])->whereNumber('facture');
+});

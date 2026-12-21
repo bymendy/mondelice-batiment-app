@@ -46,6 +46,8 @@ final class FicheChantier
             'pointages' => \App\Services\Pointages\FichePointage::duChantier($chantier, $utilisateur),
             // Tâche 3.13 : les situations de travaux validées et l'avancement du marché, pour ceux qui les voient.
             'situations' => \App\Services\Situations\FicheSituation::duChantier($chantier, $utilisateur),
+            // Tâche 3.14 : les factures émises, l'acompte et les situations à facturer, pour ceux qui voient les factures.
+            'factures' => \App\Services\Factures\FicheFacture::duChantier($chantier, $utilisateur),
             // Lot C2 : ce que l'utilisateur peut faire ensuite, s'il a le droit de modifier.
             'passages_possibles' => $utilisateur->can('chantiers.modifier') ? ChangementStatutChantier::possibles($chantier) : [],
             'historique_statuts' => ChantierStatut::query()

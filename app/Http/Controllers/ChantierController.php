@@ -201,6 +201,12 @@ class ChantierController extends Controller implements HasMiddleware
                 'chantier' => 'Ce chantier a des interventions au planning : il ne se supprime pas. Annulez-le.',
             ]);
         }
+        // Tâche 3.14 : un chantier qui a une facture, même en brouillon, ne s'efface pas.
+        if (\App\Models\Facture::query()->where('chantier_id', $fiche->getKey())->exists()) {
+            throw ValidationException::withMessages([
+                'chantier' => 'Ce chantier a des factures : il ne se supprime pas. Annulez-le.',
+            ]);
+        }
 
         $fiche->delete();
 

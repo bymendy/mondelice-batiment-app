@@ -213,6 +213,13 @@ class GestionSituations
             if ((clone $duChantier)->where('statut', SituationTravaux::EN_PREPARATION)->exists()) {
                 throw ValidationException::withMessages(['situation' => 'Une situation en préparation s\'appuie sur celle-ci. Supprimez-la d\'abord.']);
             }
+            // Tâche 3.14 : une situation facturée ne s'annule pas. Sa facture se supprime (brouillon) ou s'annule par un avoir d'abord.
+            $facture = \App\Models\Facture::query()->where('situation_id', $situation->getKey())->where('statut', '<>', \App\Models\Facture::ANNULEE)->first();
+            if ($facture !== null) {
+                throw ValidationException::withMessages(['situation' => $facture->numero === null
+                    ? 'Cette situation a une facture en brouillon. Supprimez ce brouillon d\'abord.'
+                    : sprintf('Cette situation est facturée (facture %s). Annulez la facture par un avoir d\'abord.', $facture->numero)]);
+            }
 
             $situation->forceFill([
                 'statut' => SituationTravaux::ANNULEE,

@@ -53,6 +53,8 @@ final class FicheSituation
             'annulee_le' => FichePlanning::heure($situation->annulee_le),
             'annulee_par' => $situation->annuleePar?->name,
             'annulee_motif' => $situation->annulee_motif,
+            // Tâche 3.14 : la facture de cette situation, pour ceux qui voient les factures.
+            'facture' => \App\Services\Factures\FicheFacture::deLaSituation($situation, $lecteur),
             'actions_possibles' => self::actions($situation, $lecteur),
         ];
         if ($detail) {

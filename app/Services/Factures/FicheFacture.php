@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Services\Factures;
+
+use App\Models\Chantier;
+use App\Models\Facture;
+use App\Models\SituationTravaux;
+use App\Models\User;
+use App\Services\Planning\FichePlanning;
+use App\Services\Planning\GestionPlanning;
+use App\Services\Situations\LignesMarche;
+use Illuminate\Support\Carbon;
+
+/**
+ * Ce que l'API dit des factures (tâche 3.14, lot A).
+ *
+ * Une facture ne donne jamais ni prix de revient, ni marge.
+ */
+final class FicheFacture
+{
+    public const RELATIONS = ['chantier', 'devis', 'client', 'situation', 'factureOrigine', 'avoir', 'createur:id,name', 'valideePar:id,name', 'annuleePar:id,name'];
+
+    /**
+     * @param Facture $facture Avec les relations de `RELATIONS`.
+     * @param User $lecteur
+     * @return array<string, mixed>
+     */
+    public static function pour(Facture $facture, User $lecteur): array
+    {
+        $statut = (string) $facture->statut;
+        $type = (string) $facture->type;
+        $chantier = $facture->chantier;
+        $lien = fn (?Facture $autre): ?array => $autre === null ? null : ['id' => $autre->getKey(), 'numero' => $autre->numero, 'statut' => (string) $autre->statut];
+
+        return [
+            'id' => $facture->getKey(),
+            'numero' => $facture->numero,
+            'type' => $type,
+            'type_libelle' => Facture::TYPES[$type] ?? $type,
+            'statut' => $statut,
+            'statut_libelle' => Facture::STATUTS[$statut] ?? $statut,
+            // Calculé, jamais enregistré : une facture émise dont l'échéance est passée.
+            'en_retard' => self::enRetard($facture),
+            'chantier' => $chantier === null ? null : ['id' => $chantier->getKey(), 'numero' => $chantier->numero, 'titre' => $chantier->titre],
+            'devis' => $facture->devis === null ? null : ['id' => $facture->devis->getKey(), 'numero' => $facture->devis->numero],
+            'client' => $facture->client === null ? null : ['id' => $facture->client->getKey(), 'nom' => $facture->client->nomAffiche()],
+            'situation' => $facture->situation === null ? null : ['id' => $facture->situation->getKey(), 'numero' => $facture->situation->numero, 'avancement_pct' => (float) $facture->situation->avancement_pct],
+            // Pour un avoir : la facture annulée. Pour une facture annulée : son avoir.
+            'facture_origine' => $lien($facture->factureOrigine),
+            'avoir' => $lien($facture->avoir),
+            'date_facture' => $facture->date_facture?->toDateString(),
+            'echeance_le' => $facture->echeance_le?->toDateString(),
+            'acompte_pct' => $facture->acompte_pct === null ? null : (float) $facture->acompte_pct,
+            // Les travaux de la période, l'acompte déduit, et le total de la facture.
+            'travaux_ht' => (float) $facture->travaux_ht,
+            'travaux_tva' => (float) $facture->travaux_tva,
+            'travaux_ttc' => (float) $facture->travaux_ttc,
+            'acompte_deduit_ht' => (float) $facture->acompte_deduit_ht,
+            'acompte_deduit_tva' => (float) $facture->acompte_deduit_tva,
+            'acompte_deduit_ttc' => (float) $facture->acompte_deduit_ttc,
+            'total_ht' => (float) $facture->total_ht,
+            'total_tva' => (float) $facture->total_tva,
+            'total_ttc' => (float) $facture->total_ttc,
+            'tva' => $facture->detail_tva ?? [],
+            // Copies figées à la validation.
+            'client_fige' => $facture->client_fige,
+            'adresse_chantier_figee' => $facture->adresse_chantier_figee,
+            'motif' => $facture->motif,
+            'notes' => $facture->notes,
+            'cree_par' => $facture->createur?->name,
+            'validee_le' => FichePlanning::heure($facture->validee_le),
+            'validee_par' => $facture->valideePar?->name,
+            'annulee_le' => FichePlanning::heure($facture->annulee_le),
+            'annulee_par' => $facture->annuleePar?->name,
+            'actions_possibles' => self::actions($facture, $lecteur),
+        ];
+    }
+
+    /**
+     * Ce que la fiche d'un chantier dit de ses factures.
+     *
+     * @param Chantier $chantier
+     * @param User $lecteur
+     * @return array<string, mixed>|null null : le lecteur ne voit pas les factures.
+     */
+    public static function duChantier(Chantier $chantier, User $lecteur): ?array
+    {
+        if (! $lecteur->can('factures.voir')) {
+            return null;
+        }
+        $duChantier = Facture::query()->where('chantier_id', $chantier->getKey());
+        $emises = (clone $duChantier)->where('type', '<>', Facture::AVOIR)->whereIn('statut', [Facture::EMISE, Facture::PAYEE]);
+        $devis = LignesMarche::devisAccepte($chantier);
+        $acompte = $devis === null ? null : (clone $duChantier)->where('type', Facture::ACOMPTE)->where('statut', '<>', Facture::ANNULEE)->first();
+        $facturees = (clone $duChantier)->where('type', Facture::SITUATION)->where('statut', '<>', Facture::ANNULEE)->pluck('situation_id')->all();
+
+        return [
+            'emises' => (int) (clone $emises)->count(),
+            'brouillons' => (int) (clone $duChantier)->where('statut', Facture::BROUILLON)->count(),
+            // Le total des factures émises, hors factures annulées et hors avoirs.
+            'facture_ht' => round((float) (clone $emises)->sum('total_ht'), 2),
+            'facture_ttc' => round((float) (clone $emises)->sum('total_ttc'), 2),
+            'acompte' => $devis === null ? null : [
+                'pourcentage' => GestionFactures::pourcentageAcompte($devis),
+                'facture' => $acompte === null ? null : ['id' => $acompte->getKey(), 'numero' => $acompte->numero, 'statut' => (string) $acompte->statut],
+            ],
+            // Les situations validées qui n'ont pas encore leur facture.
+            'situations_a_facturer' => SituationTravaux::query()
+                ->where('chantier_id', $chantier->getKey())
+                ->where('statut', SituationTravaux::VALIDEE)
+                ->whereNotIn('id', $facturees)
+                ->orderBy('numero')
+                ->get()
+                ->map(fn (SituationTravaux $s): array => ['id' => $s->getKey(), 'numero' => $s->numero, 'periode_ttc' => (float) $s->periode_ttc])
+                ->all(),
+        ];
+    }
+
+    /**
+     * La facture d'une situation, pour la fiche de la situation.
+     *
+     * @param SituationTravaux $situation
+     * @param User $lecteur
+     * @return array<string, mixed>|null Rien : pas de facture, ou le lecteur ne voit pas les factures.
+     */
+    public static function deLaSituation(SituationTravaux $situation, User $lecteur): ?array
+    {
+        if (! $lecteur->can('factures.voir')) {
+            return null;
+        }
+        $facture = Facture::query()->where('situation_id', $situation->getKey())->where('type', Facture::SITUATION)->where('statut', '<>', Facture::ANNULEE)->first();
+
+        return $facture === null ? null : ['id' => $facture->getKey(), 'numero' => $facture->numero, 'statut' => (string) $facture->statut];
+    }
+
+    /**
+     * @param Facture $facture
+     * @return bool
+     */
+    public static function enRetard(Facture $facture): bool
+    {
+        return (string) $facture->statut === Facture::EMISE
+            && (string) $facture->type !== Facture::AVOIR
+            && $facture->echeance_le !== null
+            && $facture->echeance_le->toDateString() < Carbon::now(GestionPlanning::FUSEAU)->toDateString();
+    }
+
+    /**
+     * @param Facture $facture
+     * @param User $lecteur
+     * @return list<string> Ce que le lecteur peut faire maintenant.
+     */
+    private static function actions(Facture $facture, User $lecteur): array
+    {
+        $statut = (string) $facture->statut;
+        if ($statut === Facture::BROUILLON) {
+            return array_values(array_filter([
+                $lecteur->can('factures.modifier') ? 'modifier' : null,
+                $lecteur->can('factures.valider') ? 'valider' : null,
+                $lecteur->can('factures.supprimer') ? 'supprimer' : null,
+            ]));
+        }
+
+        return $statut === Facture::EMISE && (string) $facture->type !== Facture::AVOIR && $lecteur->can('factures.valider') ? ['avoir'] : [];
+    }
+}

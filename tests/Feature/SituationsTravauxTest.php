@@ -457,10 +457,10 @@ class SituationsTravauxTest extends TestCase
         $this->assertSame(0, $this->chez(fn () => SituationTravaux::query()->count(), $ailleurs));
         $this->assertSame(2, $this->chez(fn () => SituationTravaux::query()->count()));
 
-        // L'ancienne table a disparu ; la table des factures de la Phase 1 a suivi.
+        // L'ancienne table a disparu. Tâche 3.14 : la table des factures de la Phase 1 est devenue `factures` (voir FacturesTest).
         $this->assertFalse(Schema::hasTable('work_progress_statements'));
-        $this->assertTrue(Schema::hasColumn('invoices', 'situation_travaux_id'));
-        $this->assertFalse(Schema::hasColumn('invoices', 'work_progress_statement_id'));
+        $this->assertFalse(Schema::hasTable('invoices'));
+        $this->assertTrue(Schema::hasColumn('factures', 'situation_id'));
 
         // La base refuse elle-même : un statut inconnu, une situation validée sans numéro, un numéro en double,
         // une deuxième situation en préparation, un pourcentage au-delà de 100, et l'effacement du chantier.
