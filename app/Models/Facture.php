@@ -47,6 +47,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property array<string, mixed>|null $client_fige
  * @property array<string, mixed>|null $adresse_chantier_figee
  * @property string|null $motif
+ * @property string $montant_regle Lot B : la somme des paiements actifs.
+ * @property \Illuminate\Support\Carbon|null $payee_le Lot B : la date du paiement qui a soldé la facture.
+ * @property bool $litige Lot B : facture contestée ; ses rappels sont suspendus.
+ * @property int $rappel_niveau Lot B : le dernier rappel de règlement envoyé, de 0 à 4.
  * @property string|null $notes
  */
 class Facture extends Model
@@ -98,6 +102,12 @@ class Facture extends Model
         'adresse_chantier_figee' => 'array',
         'validee_le' => 'datetime',
         'annulee_le' => 'datetime',
+        // Lot B : le règlement, le litige et les rappels.
+        'payee_le' => 'date:Y-m-d',
+        'litige' => 'boolean',
+        'litige_le' => 'datetime',
+        'rappel_niveau' => 'integer',
+        'rappel_le' => 'date:Y-m-d',
     ];
 
     /**
@@ -174,5 +184,23 @@ class Facture extends Model
     public function annuleePar(): BelongsTo
     {
         return $this->belongsTo(User::class, 'annulee_par');
+    }
+
+    /**
+     * Lot B : les paiements de la facture, annulés compris, du plus ancien au plus récent.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<Paiement, $this>
+     */
+    public function paiements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Paiement::class, 'facture_id')->orderBy('date_paiement')->orderBy('id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function litigePar(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'litige_par');
     }
 }

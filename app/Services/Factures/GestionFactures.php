@@ -221,6 +221,10 @@ class GestionFactures
         if ($motif === '') {
             throw ValidationException::withMessages(['motif' => 'Un motif est obligatoire pour émettre un avoir.']);
         }
+        // Lot B : une facture qui a des paiements ne s'annule pas par un avoir.
+        if (GestionSituations::cts($facture->montant_regle) > 0) {
+            throw ValidationException::withMessages(['facture' => 'Cette facture a des paiements. Annulez-les d\'abord : une facture réglée, même en partie, ne s\'annule pas par un avoir.']);
+        }
 
         return DB::transaction(function () use ($facture, $motif, $auteur): Facture {
             Chantier::query()->whereKey($facture->chantier_id)->lockForUpdate()->first();

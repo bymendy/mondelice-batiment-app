@@ -23,7 +23,7 @@ class FactureController extends Controller
 {
     /**
      * GET /api/factures --- les factures de l'entreprise, les plus récentes d'abord.
-     * Filtres : `statut`, `type`, `chantier_id`, `en_retard` (1).
+     * Filtres : `statut`, `type`, `chantier_id`, `en_retard` (1), `reglements_a_saisir` (1), `litige` (0 ou 1).
      *
      * @param Request $request
      * @return JsonResponse
@@ -36,6 +36,9 @@ class FactureController extends Controller
             'type' => ['sometimes', Rule::in(array_keys(Facture::TYPES))],
             'chantier_id' => ['sometimes', 'integer'],
             'en_retard' => ['sometimes', 'boolean'],
+            // Lot B : les factures qui ont reçu un rappel de règlement ; les factures en litige.
+            'reglements_a_saisir' => ['sometimes', 'boolean'],
+            'litige' => ['sometimes', 'boolean'],
         ]);
         $requete = Facture::query()->with(FicheFacture::RELATIONS);
         foreach (['statut', 'type', 'chantier_id'] as $champ) {
@@ -46,6 +49,13 @@ class FactureController extends Controller
         if (filter_var($filtres['en_retard'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $requete->where('statut', Facture::EMISE)->where('type', '<>', Facture::AVOIR)
                 ->where('echeance_le', '<', Carbon::now(GestionPlanning::FUSEAU)->toDateString());
+        }
+
+        if (filter_var($filtres['reglements_a_saisir'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $requete->where('statut', Facture::EMISE)->where('type', '<>', Facture::AVOIR)->where('rappel_niveau', '>=', 1);
+        }
+        if (isset($filtres['litige'])) {
+            $requete->where('litige', filter_var($filtres['litige'], FILTER_VALIDATE_BOOLEAN));
         }
 
         return response()->json(['data' => $this->liste($request, $requete)]);

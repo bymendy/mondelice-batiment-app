@@ -18,7 +18,8 @@ use Illuminate\Support\Carbon;
  */
 final class FicheFacture
 {
-    public const RELATIONS = ['chantier', 'devis', 'client', 'situation', 'factureOrigine', 'avoir', 'createur:id,name', 'valideePar:id,name', 'annuleePar:id,name'];
+    public const RELATIONS = ['chantier', 'devis', 'client', 'situation', 'factureOrigine', 'avoir', 'createur:id,name', 'valideePar:id,name', 'annuleePar:id,name',
+        'paiements.saisiPar:id,name', 'paiements.annulePar:id,name', 'litigePar:id,name'];
 
     /**
      * @param Facture $facture Avec les relations de `RELATIONS`.
@@ -41,6 +42,14 @@ final class FicheFacture
             'statut_libelle' => Facture::STATUTS[$statut] ?? $statut,
             // Calculé, jamais enregistré : une facture émise dont l'échéance est passée.
             'en_retard' => self::enRetard($facture),
+            // Lot B : le règlement. Le reste dû et l'état se calculent ; ils ne valent que pour une facture émise ou payée.
+            'montant_regle' => (float) $facture->montant_regle,
+            'reste_du' => self::resteDu($facture),
+            'etat_reglement' => self::etatReglement($facture),
+            'payee_le' => $facture->payee_le?->toDateString(),
+            'litige' => ! $facture->litige ? null : ['motif' => $facture->litige_motif, 'depuis' => FichePlanning::heure($facture->litige_le), 'par' => $facture->litigePar?->name],
+            'rappel' => RappelsReglement::pour($facture),
+            'paiements' => self::paiements($facture, $lecteur),
             'chantier' => $chantier === null ? null : ['id' => $chantier->getKey(), 'numero' => $chantier->numero, 'titre' => $chantier->titre],
             'devis' => $facture->devis === null ? null : ['id' => $facture->devis->getKey(), 'numero' => $facture->devis->numero],
             'client' => $facture->client === null ? null : ['id' => $facture->client->getKey(), 'nom' => $facture->client->nomAffiche()],
@@ -100,6 +109,9 @@ final class FicheFacture
             // Le total des factures émises, hors factures annulées et hors avoirs.
             'facture_ht' => round((float) (clone $emises)->sum('total_ht'), 2),
             'facture_ttc' => round((float) (clone $emises)->sum('total_ttc'), 2),
+            // Lot B : ce qui est encaissé sur ces factures, et ce qui reste à encaisser.
+            'encaisse_ttc' => round((float) (clone $emises)->sum('montant_regle'), 2),
+            'reste_a_encaisser_ttc' => round((float) (clone $emises)->sum('total_ttc') - (float) (clone $emises)->sum('montant_regle'), 2),
             'acompte' => $devis === null ? null : [
                 'pourcentage' => GestionFactures::pourcentageAcompte($devis),
                 'facture' => $acompte === null ? null : ['id' => $acompte->getKey(), 'numero' => $acompte->numero, 'statut' => (string) $acompte->statut],
@@ -161,6 +173,74 @@ final class FicheFacture
             ]));
         }
 
-        return $statut === Facture::EMISE && (string) $facture->type !== Facture::AVOIR && $lecteur->can('factures.valider') ? ['avoir'] : [];
+        if ($statut !== Facture::EMISE || (string) $facture->type === Facture::AVOIR) {
+            return [];
+        }
+        $ecrit = $lecteur->can('factures.modifier');
+        $regle = (float) $facture->montant_regle > 0;
+
+        return array_values(array_filter([
+            // Une facture qui a des paiements ne s'annule pas par un avoir.
+            $lecteur->can('factures.valider') && ! $regle ? 'avoir' : null,
+            $ecrit && (float) self::resteDu($facture) > 0 ? 'paiement' : null,
+            $ecrit ? ($facture->litige ? 'lever_litige' : 'litige') : null,
+        ]));
+    }
+
+    /**
+     * Ce qui reste à régler, pour une facture émise ou payée.
+     *
+     * @param Facture $facture
+     * @return float|null Rien pour un brouillon, une facture annulée ou un avoir.
+     */
+    public static function resteDu(Facture $facture): ?float
+    {
+        return self::etatReglement($facture) === null ? null : GestionReglements::resteDu($facture) / 100;
+    }
+
+    /**
+     * L'état du règlement, calculé : non_regle, partiel ou regle.
+     *
+     * @param Facture $facture
+     * @return string|null Rien pour un brouillon, une facture annulée ou un avoir.
+     */
+    public static function etatReglement(Facture $facture): ?string
+    {
+        if ((string) $facture->type === Facture::AVOIR || ! in_array((string) $facture->statut, [Facture::EMISE, Facture::PAYEE], true)) {
+            return null;
+        }
+        if ((string) $facture->statut === Facture::PAYEE) {
+            return 'regle';
+        }
+
+        return (float) $facture->montant_regle > 0 ? 'partiel' : 'non_regle';
+    }
+
+    /**
+     * Les paiements de la facture. Un paiement annulé reste visible.
+     *
+     * @param Facture $facture
+     * @param User $lecteur
+     * @return list<array<string, mixed>>
+     */
+    private static function paiements(Facture $facture, User $lecteur): array
+    {
+        $ecrit = $lecteur->can('factures.modifier');
+
+        return $facture->paiements->map(fn (\App\Models\Paiement $paiement): array => [
+            'id' => $paiement->getKey(),
+            'date_paiement' => $paiement->date_paiement->toDateString(),
+            'montant' => (float) $paiement->montant,
+            'mode' => (string) $paiement->mode,
+            'mode_libelle' => \App\Models\Paiement::MODES[(string) $paiement->mode] ?? (string) $paiement->mode,
+            'reference' => $paiement->reference,
+            'notes' => $paiement->notes,
+            'statut' => (string) $paiement->statut,
+            'saisi_par' => $paiement->saisiPar?->name,
+            'annule_le' => FichePlanning::heure($paiement->annule_le),
+            'annule_par' => $paiement->annulePar?->name,
+            'annule_motif' => $paiement->annule_motif,
+            'annulable' => $ecrit && (string) $paiement->statut === \App\Models\Paiement::ACTIF,
+        ])->values()->all();
     }
 }

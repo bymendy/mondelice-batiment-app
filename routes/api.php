@@ -542,3 +542,15 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('factures/{facture}/valider', [\App\Http\Controllers\FactureController::class, 'valider'])->whereNumber('facture');
     Route::post('factures/{facture}/avoir', [\App\Http\Controllers\FactureController::class, 'avoir'])->whereNumber('facture');
 });
+
+/**
+ * Tâche 3.14, lot B : le règlement des factures (paiements et litige).
+ * Permission factures.modifier, contrôlée dans le contrôleur. Chaque route
+ * rend la fiche de la facture.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::post('factures/{facture}/paiements', [\App\Http\Controllers\ReglementController::class, 'payer'])->whereNumber('facture');
+    Route::post('paiements/{paiement}/annuler', [\App\Http\Controllers\ReglementController::class, 'annulerPaiement'])->whereNumber('paiement');
+    Route::post('factures/{facture}/litige', [\App\Http\Controllers\ReglementController::class, 'litige'])->whereNumber('facture');
+    Route::post('factures/{facture}/litige/lever', [\App\Http\Controllers\ReglementController::class, 'leverLitige'])->whereNumber('facture');
+});

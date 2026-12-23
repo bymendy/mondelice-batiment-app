@@ -14,3 +14,9 @@ Schedule::command('devis:automatisations')
     ->dailyAt('03:00')
     ->timezone((string) config('app.fuseau_metier', 'Europe/Paris'))
     ->withoutOverlapping();
+
+// Tâche 3.14, lot B : rappels de règlement des factures, chaque nuit à 3 h 15 (fuseau métier).
+Schedule::command('factures:rappels')
+    ->dailyAt('03:15')
+    ->timezone((string) config('app.fuseau_metier', 'Europe/Paris'))
+    ->withoutOverlapping();

@@ -163,6 +163,17 @@ class Parametre extends Model
             'defaut' => '12:00',
             'regle' => 'in:11:00,11:30,12:00,12:30,13:00,13:30,14:00',
         ],
+        // Tache 3.14, lot B (23 decembre 2026) : les rappels de reglement des factures (decision du 16 novembre 2026).
+        'rappels_reglement_actifs' => [
+            'libelle' => 'Factures : envoyer des rappels quand un règlement n\'est pas saisi',
+            'defaut' => true,
+            'regle' => 'boolean',
+        ],
+        'rappels_reglement_delai_jours' => [
+            'libelle' => 'Factures : nombre de jours après l\'échéance avant le premier rappel de règlement',
+            'defaut' => 15,
+            'regle' => 'integer|min:0|max:180',
+        ],
     ];
 
     /**
@@ -249,6 +260,15 @@ class Parametre extends Model
                 ->event('reglage_conges')
                 ->withProperties(['cle' => $cle, 'valeur' => self::lire($cle)])
                 ->log('Heure de coupure d\'une demi-journée de congé modifiée.');
+        }
+
+        // Lot B des factures : un changement des rappels de reglement est ecrit au journal.
+        if (str_starts_with($cle, 'rappels_reglement_')) {
+            activity()
+                ->causedBy(auth()->user())
+                ->event('reglage_rappels')
+                ->withProperties(['cle' => $cle, 'valeur' => self::lire($cle)])
+                ->log('Rappels de règlement modifiés : ' . self::DEFINITIONS[$cle]['libelle'] . '.');
         }
 
         // Lot A5 : un changement des droits sur l'outillage est ecrit au journal.

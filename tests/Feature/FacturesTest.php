@@ -216,7 +216,7 @@ class FacturesTest extends TestCase
             ->assertJsonPath('client_fige.nom', 'MARTIN Claire')->assertJsonPath('client_fige.type', 'particulier')->assertJsonPath('client_fige.siren', null)
             ->assertJsonPath('client_fige.adresse_facturation.ville', 'Villeurbanne')
             ->assertJsonPath('adresse_chantier_figee.ville', 'Lyon')
-            ->assertJsonPath('actions_possibles', ['avoir'])
+            ->assertJsonPath('actions_possibles', ['avoir', 'paiement', 'litige'])
             ->json();
         $this->montants(['total_ttc' => 4640], $emise);
 
