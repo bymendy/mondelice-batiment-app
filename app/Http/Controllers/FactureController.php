@@ -48,7 +48,9 @@ class FactureController extends Controller
         }
         if (filter_var($filtres['en_retard'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $requete->where('statut', Facture::EMISE)->where('type', '<>', Facture::AVOIR)
-                ->where('echeance_le', '<', Carbon::now(GestionPlanning::FUSEAU)->toDateString());
+                ->where('echeance_le', '<', Carbon::now(GestionPlanning::FUSEAU)->toDateString())
+                // Lot C : la retenue de garantie n'est pas exigible.
+                ->whereRaw('total_ttc - retenue_montant - montant_regle > 0');
         }
 
         if (filter_var($filtres['reglements_a_saisir'] ?? false, FILTER_VALIDATE_BOOLEAN)) {

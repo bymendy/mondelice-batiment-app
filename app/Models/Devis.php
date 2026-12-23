@@ -90,6 +90,7 @@ class Devis extends Model
         'dechets_quantite' => 'decimal:2',
         'dechets_cout_ht' => 'decimal:2',
         'acompte_pct' => 'decimal:2',
+        'retenue_garantie_pct' => 'decimal:2',
         'cgv_jointes' => 'boolean',
         'rang_avenant' => 'integer',
         'rang_version' => 'integer',
@@ -203,5 +204,35 @@ class Devis extends Model
         ])->save();
 
         return $resultat;
+    }
+
+    /**
+     * Tâche 3.14, lot C : un nouveau devis reprend la retenue de garantie
+     * habituelle de l'entreprise ; un avenant reprend celle de son devis
+     * d'origine, avec son type de marché. Une valeur déjà posée est gardée.
+     * Changer le réglage de l'entreprise ne touche jamais un devis déjà créé.
+     *
+     * @return void
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $devis): void {
+            if (array_key_exists('retenue_garantie_pct', $devis->getAttributes()) || ! tenant_id()) {
+                return;
+            }
+            if ($devis->devis_parent_id !== null) {
+                $origine = self::withTrashed()->find($devis->devis_parent_id);
+                if ($origine !== null) {
+                    $devis->retenue_garantie_pct = $origine->retenue_garantie_pct ?? 0;
+                    $devis->type_marche = $origine->type_marche ?? 'prive';
+                }
+
+                return;
+            }
+            $taux = \App\Services\Entreprise\ProfilEntreprise::conditions()->retenue_garantie_pct;
+            if ($taux !== null && (float) $taux > 0) {
+                $devis->retenue_garantie_pct = $taux;
+            }
+        });
     }
 }

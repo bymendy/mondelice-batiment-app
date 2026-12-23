@@ -314,6 +314,10 @@ class VersionsDevis
             'dechets_texte' => $source->dechets_texte,
             // Lot P3b : acompte propre au devis et choix de joindre les conditions générales.
             'acompte_pct' => $source->acompte_pct,
+            // Tâche 3.14, lot C : une version garde la retenue de garantie et le type de marché de sa source.
+            // Une copie ou un avenant garde ce que sa création a posé : le taux de l'entreprise, ou celui du devis d'origine.
+            'retenue_garantie_pct' => ($lier ? $source->retenue_garantie_pct : $cible->retenue_garantie_pct) ?? 0,
+            'type_marche' => ($lier ? $source->type_marche : $cible->type_marche) ?? 'prive',
             'cgv_jointes' => $source->cgv_jointes ?? true,
         ])->save();
 

@@ -254,4 +254,17 @@ class GestionReglements
             ] + $plus)
             ->log($phrase);
     }
+
+    /**
+     * Ce qui est exigible maintenant, en centimes : le reste dû, sans la
+     * retenue de garantie (lot C). La retenue devient exigible à sa
+     * libération, un an après la réception : tâche 3.15.
+     *
+     * @param Facture $facture
+     * @return int Jamais négatif.
+     */
+    public static function resteExigible(Facture $facture): int
+    {
+        return max(0, self::resteDu($facture) - max(0, GestionSituations::cts($facture->retenue_montant)));
+    }
 }

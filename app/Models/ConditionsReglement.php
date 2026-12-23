@@ -29,6 +29,8 @@ class ConditionsReglement extends Model
         // Lot P3b : valeurs lues par les variables des conditions générales.
         'indice_revision', 'delai_paiement_acompte', 'majoration_impaye_pct',
         'indemnite_annulation_pct', 'tribunal_competent', 'tarif_regie',
+        // Tâche 3.14, lot C : la retenue de garantie habituelle (0 à 5 % ; vide ou 0 : pas de retenue) et sa base (ht ou ttc).
+        'retenue_garantie_pct', 'retenue_garantie_base',
     ];
 
     protected $table = 'conditions_reglement';
@@ -41,6 +43,7 @@ class ConditionsReglement extends Model
         'taux_penalites' => 'decimal:2',
         'indemnite_recouvrement' => 'decimal:2',
         'acompte_pct' => 'decimal:2',
+        'retenue_garantie_pct' => 'decimal:2',
         'majoration_impaye_pct' => 'decimal:2',
         'indemnite_annulation_pct' => 'decimal:2',
     ];

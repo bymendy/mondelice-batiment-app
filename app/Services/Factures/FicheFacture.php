@@ -45,6 +45,10 @@ final class FicheFacture
             // Lot B : le règlement. Le reste dû et l'état se calculent ; ils ne valent que pour une facture émise ou payée.
             'montant_regle' => (float) $facture->montant_regle,
             'reste_du' => self::resteDu($facture),
+            // Lot C : la retenue de garantie. Le net à payer est le total moins la retenue ; le reste exigible ne compte pas la retenue.
+            'retenue' => $facture->retenue_pct === null ? null : ['pourcentage' => (float) $facture->retenue_pct, 'base' => $facture->retenue_base, 'montant' => (float) $facture->retenue_montant],
+            'net_a_payer' => round((float) $facture->total_ttc - (float) $facture->retenue_montant, 2),
+            'reste_exigible' => self::etatReglement($facture) === null ? null : GestionReglements::resteExigible($facture) / 100,
             'etat_reglement' => self::etatReglement($facture),
             'payee_le' => $facture->payee_le?->toDateString(),
             'litige' => ! $facture->litige ? null : ['motif' => $facture->litige_motif, 'depuis' => FichePlanning::heure($facture->litige_le), 'par' => $facture->litigePar?->name],
@@ -112,6 +116,8 @@ final class FicheFacture
             // Lot B : ce qui est encaissé sur ces factures, et ce qui reste à encaisser.
             'encaisse_ttc' => round((float) (clone $emises)->sum('montant_regle'), 2),
             'reste_a_encaisser_ttc' => round((float) (clone $emises)->sum('total_ttc') - (float) (clone $emises)->sum('montant_regle'), 2),
+            // Lot C : la retenue de garantie du chantier.
+            'retenue' => $devis === null ? null : self::retenueDuChantier($chantier, $devis, (clone $emises)->get(['total_ttc', 'montant_regle', 'retenue_montant'])),
             'acompte' => $devis === null ? null : [
                 'pourcentage' => GestionFactures::pourcentageAcompte($devis),
                 'facture' => $acompte === null ? null : ['id' => $acompte->getKey(), 'numero' => $acompte->numero, 'statut' => (string) $acompte->statut],
@@ -154,6 +160,8 @@ final class FicheFacture
         return (string) $facture->statut === Facture::EMISE
             && (string) $facture->type !== Facture::AVOIR
             && $facture->echeance_le !== null
+            // Lot C : une facture dont il ne reste que la retenue de garantie n'est pas en retard.
+            && GestionReglements::resteExigible($facture) > 0
             && $facture->echeance_le->toDateString() < Carbon::now(GestionPlanning::FUSEAU)->toDateString();
     }
 
@@ -213,6 +221,11 @@ final class FicheFacture
             return 'regle';
         }
 
+        // Lot C : le net est réglé, seule la retenue de garantie reste due.
+        if (GestionReglements::resteExigible($facture) <= 0 && (float) $facture->retenue_montant > 0) {
+            return 'retenue_en_attente';
+        }
+
         return (float) $facture->montant_regle > 0 ? 'partiel' : 'non_regle';
     }
 
@@ -242,5 +255,31 @@ final class FicheFacture
             'annule_motif' => $paiement->annule_motif,
             'annulable' => $ecrit && (string) $paiement->statut === \App\Models\Paiement::ACTIF,
         ])->values()->all();
+    }
+
+    /**
+     * La retenue de garantie d'un chantier (lot C) : ce que prévoit le devis,
+     * la forme choisie, ce qui a été retenu et ce qui reste retenu.
+     *
+     * @param Chantier $chantier
+     * @param \App\Models\Devis $devis Le devis accepté du chantier.
+     * @param \Illuminate\Support\Collection<int, Facture> $emises Les factures émises ou payées, hors avoirs.
+     * @return array<string, mixed>
+     */
+    private static function retenueDuChantier(Chantier $chantier, \App\Models\Devis $devis, $emises): array
+    {
+        $cts = fn (mixed $montant): int => (int) round(((float) $montant) * 100);
+        $retenu = (int) $emises->sum(fn (Facture $f): int => $cts($f->retenue_montant));
+        // Ce qui reste retenu : la part de la retenue qui n'est pas encore réglée.
+        $reste = (int) $emises->sum(fn (Facture $f): int => max(0, min($cts($f->retenue_montant), $cts($f->total_ttc) - $cts($f->montant_regle))));
+
+        return [
+            'pourcentage' => (float) $devis->retenue_garantie_pct,
+            'type_marche' => (string) ($devis->type_marche ?? 'prive'),
+            'forme' => (string) ($chantier->retenue_forme ?? 'retenue'),
+            'caution_reference' => $chantier->caution_reference,
+            'retenu' => $retenu / 100,
+            'reste_retenu' => $reste / 100,
+        ];
     }
 }

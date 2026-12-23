@@ -110,4 +110,34 @@ final class CalculFacture
 
         return $marche > 0 ? LignesMarche::part($total, $avance, $marche) : 0;
     }
+
+    /**
+     * La retenue de garantie d'une facture de situation (lot C) : le taux
+     * appliqué aux travaux cumulés, moins ce qui était déjà retenu à la
+     * situation précédente. À 100 %, le total retenu est exact au centime.
+     *
+     * @param SituationTravaux $situation Validée.
+     * @param int $pct100 Le taux de la retenue, en centièmes de pour cent.
+     * @param string $base ht ou ttc.
+     * @return int En centimes.
+     */
+    public static function retenue(SituationTravaux $situation, int $pct100, string $base): int
+    {
+        // Travaux cumulés et précédents, par devis et par taux : la TVA se calcule devis par devis, comme sur le devis.
+        $groupes = [];
+        foreach (SituationLigne::query()->where('situation_id', $situation->getKey())->get() as $ligne) {
+            $cle = (int) $ligne->devis_id . '|' . GestionSituations::pct100($ligne->taux_tva);
+            $groupes[$cle] ??= [GestionSituations::pct100($ligne->taux_tva), 0, 0];
+            $groupes[$cle][1] += GestionSituations::cts($ligne->montant_cumul);
+            $groupes[$cle][2] += GestionSituations::cts($ligne->montant_precedent);
+        }
+        $cumul = 0;
+        $precedent = 0;
+        foreach ($groupes as [$taux100, $c, $p]) {
+            $cumul += $c + ($base === 'ht' ? 0 : LignesMarche::part($c, $taux100, 10000));
+            $precedent += $p + ($base === 'ht' ? 0 : LignesMarche::part($p, $taux100, 10000));
+        }
+
+        return LignesMarche::part($cumul, $pct100, 10000) - LignesMarche::part($precedent, $pct100, 10000);
+    }
 }

@@ -147,6 +147,9 @@ class EntrepriseController extends Controller
             'indemnite_recouvrement' => ['sometimes', 'nullable', 'numeric', 'between:0,9999'],
             'mention_escompte' => ['sometimes', 'nullable', 'string', 'max:255'],
             'acompte_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
+            // Tâche 3.14, lot C : le plafond de 5 % est celui de la loi du 16 juillet 1971.
+            'retenue_garantie_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,5'],
+            'retenue_garantie_base' => ['sometimes', 'required', Rule::in(['ht', 'ttc'])],
             'indice_revision' => ['sometimes', 'nullable', 'string', 'max:200'],
             'delai_paiement_acompte' => ['sometimes', 'nullable', 'string', 'max:200'],
             'majoration_impaye_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
@@ -210,7 +213,7 @@ class EntrepriseController extends Controller
             return (string) $valeur;
         };
         // Champs numériques : comparés comme des nombres.
-        $nombres = ['capital', 'delai_jours', 'taux_penalites', 'indemnite_recouvrement', 'acompte_pct'];
+        $nombres = ['capital', 'delai_jours', 'taux_penalites', 'indemnite_recouvrement', 'acompte_pct', 'retenue_garantie_pct'];
         $nombre = fn (mixed $valeur): ?float => $valeur === null || $valeur === '' ? null : (float) $valeur;
 
         $modifies = [];

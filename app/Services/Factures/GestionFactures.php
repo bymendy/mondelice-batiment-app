@@ -247,6 +247,8 @@ class GestionFactures
                 'numero' => $this->numerotation->suivant(Facture::AVOIR, substr($date, 0, 4)),
                 'date_facture' => $date,
                 'acompte_pct' => $facture->acompte_pct,
+                'retenue_pct' => $facture->retenue_pct,
+                'retenue_base' => $facture->retenue_base,
                 'detail_tva' => self::oppose($facture->detail_tva ?? []),
                 'client_fige' => $facture->client_fige,
                 'adresse_chantier_figee' => $facture->adresse_chantier_figee,
@@ -255,7 +257,7 @@ class GestionFactures
                 'validee_le' => now(),
                 'validee_par' => $auteur->getKey(),
             ]);
-            foreach (['travaux_ht', 'travaux_tva', 'travaux_ttc', 'acompte_deduit_ht', 'acompte_deduit_tva', 'acompte_deduit_ttc', 'total_ht', 'total_tva', 'total_ttc'] as $champ) {
+            foreach (['travaux_ht', 'travaux_tva', 'travaux_ttc', 'acompte_deduit_ht', 'acompte_deduit_tva', 'acompte_deduit_ttc', 'total_ht', 'total_tva', 'total_ttc', 'retenue_montant'] as $champ) {
                 $avoir->{$champ} = -1 * GestionSituations::cts($facture->{$champ}) / 100;
             }
             $avoir->save();
@@ -322,6 +324,8 @@ class GestionFactures
     private function recalculer(Facture $facture, Chantier $chantier): void
     {
         $lignes = []; // Par taux : travaux HT, TVA des travaux, acompte déduit HT, TVA de l'acompte déduit.
+        // Lot C : la retenue de garantie ne porte que sur une facture de situation.
+        $retenue = ['pct' => null, 'base' => null, 'montant' => 0];
         if ((string) $facture->type === Facture::ACOMPTE) {
             $pct100 = GestionSituations::pct100(self::pourcentageAcompte($this->devisDuChantier($chantier)));
             $facture->acompte_pct = $pct100 / 100;
@@ -339,6 +343,7 @@ class GestionFactures
             foreach (CalculFacture::situation($situation, (int) $facture->devis_id, $acompte) as $taux100 => $t) {
                 $lignes[$taux100] = [$t['travaux_ht'], $t['travaux_tva'], $t['deduit_ht'], $t['deduit_tva']];
             }
+            $retenue = $this->retenue($chantier, $situation);
         }
 
         $somme = fn (int $rang): int => array_sum(array_map(fn (array $l): int => $l[$rang], $lignes));
@@ -359,6 +364,10 @@ class GestionFactures
             'total_ht' => $totalHt / 100,
             'total_tva' => $totalTva / 100,
             'total_ttc' => ($totalHt + $totalTva) / 100,
+            // Lot C : le total ne change pas ; la retenue réduit seulement ce qui est payable tout de suite.
+            'retenue_pct' => $retenue['pct'],
+            'retenue_base' => $retenue['base'],
+            'retenue_montant' => $retenue['montant'] / 100,
             'detail_tva' => array_map(
                 fn (int $taux100, array $l): array => [
                     'taux' => $taux100 / 100,
@@ -564,5 +573,28 @@ class GestionFactures
                 'total_ttc' => (float) $facture->total_ttc,
             ] + $plus)
             ->log($phrase);
+    }
+
+    /**
+     * La retenue de garantie d'une facture de situation (lot C) : le taux du
+     * devis d'origine, la base de calcul de l'entreprise. Rien n'est retenu
+     * si le devis ne prévoit pas de retenue, ni si le chantier a une caution.
+     *
+     * @param Chantier $chantier
+     * @param SituationTravaux $situation
+     * @return array{pct: float|null, base: string|null, montant: int} Le montant est en centimes.
+     */
+    private function retenue(Chantier $chantier, SituationTravaux $situation): array
+    {
+        $devis = LignesMarche::devisAccepte($chantier);
+        $pct100 = GestionSituations::pct100($devis?->retenue_garantie_pct ?? 0);
+        if ($pct100 <= 0) {
+            return ['pct' => null, 'base' => null, 'montant' => 0];
+        }
+        $base = ProfilEntreprise::conditions()->retenue_garantie_base === 'ht' ? 'ht' : 'ttc';
+        // Une caution bancaire remplace la retenue : le taux reste noté, rien n'est retenu.
+        $caution = (string) $chantier->retenue_forme === 'caution';
+
+        return ['pct' => $pct100 / 100, 'base' => $base, 'montant' => $caution ? 0 : CalculFacture::retenue($situation, $pct100, $base)];
     }
 }

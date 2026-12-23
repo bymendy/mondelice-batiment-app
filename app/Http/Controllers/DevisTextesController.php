@@ -31,6 +31,8 @@ class DevisTextesController extends Controller implements HasMiddleware
         'commentaire_client', 'engagements_visible', 'mentions_libres_visible',
         'dechets_quantite', 'dechets_unite', 'dechets_cout_ht', 'dechets_texte',
         'acompte_pct', 'cgv_jointes',
+        // Tâche 3.14, lot C : la retenue de garantie du devis (0 : pas de retenue) et son type de marché.
+        'retenue_garantie_pct', 'type_marche',
     ];
 
     public const UNITES_DECHETS = ['m3', 'tonne', 'kg'];
@@ -67,7 +69,15 @@ class DevisTextesController extends Controller implements HasMiddleware
             'dechets_texte' => ['sometimes', 'nullable', 'string'],
             'acompte_pct' => ['sometimes', 'nullable', 'numeric', 'between:0,100'],
             'cgv_jointes' => ['sometimes', 'boolean'],
+            'retenue_garantie_pct' => ['sometimes', 'numeric', 'between:0,5'],
+            'type_marche' => ['sometimes', 'in:prive,public'],
         ]);
+        // Un avenant suit le devis d'origine : sa retenue et son type de marché ne se règlent pas à part.
+        foreach (['retenue_garantie_pct', 'type_marche'] as $champ) {
+            if ($fiche->devis_parent_id !== null && array_key_exists($champ, $donnees)) {
+                throw ValidationException::withMessages([$champ => 'Un avenant suit le devis d\'origine : ce réglage se fait sur le devis d\'origine, avant sa signature.']);
+            }
+        }
 
         foreach (['commentaire_client' => 2000, 'dechets_texte' => 4000] as $champ => $maximum) {
             if (array_key_exists($champ, $donnees)) {
@@ -112,7 +122,7 @@ class DevisTextesController extends Controller implements HasMiddleware
         foreach (self::CHAMPS as $champ) {
             $reponse[$champ] = $fiche->getAttribute($champ);
         }
-        foreach (['dechets_quantite', 'dechets_cout_ht', 'acompte_pct'] as $champ) {
+        foreach (['dechets_quantite', 'dechets_cout_ht', 'acompte_pct', 'retenue_garantie_pct'] as $champ) {
             $reponse[$champ] = $reponse[$champ] === null ? null : (float) $reponse[$champ];
         }
 

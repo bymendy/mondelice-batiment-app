@@ -457,6 +457,13 @@ final class DocumentDevis
         if ($acompte > 0) {
             $reglement[] = $this->t('mentions.acompte', ['pct' => $this->format->pourcentage($acompte)]);
         }
+        // Tâche 3.14, lot C : la retenue de garantie n'existe que si le devis la prévoit.
+        if ((float) $devis->retenue_garantie_pct > 0) {
+            $reglement[] = $this->t('mentions.retenue_garantie', [
+                'pct' => $this->format->pourcentage($devis->retenue_garantie_pct),
+                'base' => ($c->retenue_garantie_base ?: 'ttc') === 'ht' ? 'hors taxes' : 'toutes taxes comprises',
+            ]);
+        }
         // L'IBAN sert à payer l'acompte par virement : sans virement ou sans acompte, il n'est pas imprimé.
         if (in_array('virement', $c->modes ?? [], true) && $acompte > 0 && trim((string) $c->iban) !== '') {
             $reglement[] = $this->t(trim((string) $c->bic) !== '' ? 'mentions.virement_bic' : 'mentions.virement', [

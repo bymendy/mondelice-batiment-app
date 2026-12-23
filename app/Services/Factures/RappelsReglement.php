@@ -86,7 +86,7 @@ final class RappelsReglement
      */
     public static function suspension(Facture $facture): ?string
     {
-        if ((string) $facture->statut !== Facture::EMISE || (string) $facture->type === Facture::AVOIR || GestionReglements::resteDu($facture) <= 0) {
+        if ((string) $facture->statut !== Facture::EMISE || (string) $facture->type === Facture::AVOIR || GestionReglements::resteExigible($facture) <= 0) {
             return 'sans_objet';
         }
         if (! self::actifs()) {
@@ -164,7 +164,7 @@ final class RappelsReglement
                 }
 
                 $facture->forceFill(['rappel_niveau' => $niveau, 'rappel_le' => $jour->toDateString()])->save();
-                $reste = GestionReglements::resteDu($facture) / 100;
+                $reste = GestionReglements::resteExigible($facture) / 100;
 
                 OrigineAction::systeme(self::REGLE, fn () => activity()
                     ->performedOn($facture)

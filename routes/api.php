@@ -554,3 +554,11 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('factures/{facture}/litige', [\App\Http\Controllers\ReglementController::class, 'litige'])->whereNumber('facture');
     Route::post('factures/{facture}/litige/lever', [\App\Http\Controllers\ReglementController::class, 'leverLitige'])->whereNumber('facture');
 });
+
+/**
+ * Tâche 3.14, lot C : la forme de la garantie sur un chantier (retenue ou
+ * caution bancaire). Permission factures.modifier, contrôlée dans le contrôleur.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::put('chantiers/{chantier}/retenue-garantie', [\App\Http\Controllers\ReglementController::class, 'formeRetenue'])->whereNumber('chantier');
+});

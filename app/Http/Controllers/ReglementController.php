@@ -128,4 +128,46 @@ class ReglementController extends Controller
 
         return response()->json(FicheFacture::pour($fraiche, $request->user()), $code);
     }
+
+    /**
+     * PUT /api/chantiers/{chantier}/retenue-garantie --- la forme de la
+     * garantie sur un chantier (lot C) : `forme` (retenue ou caution), et
+     * `caution_reference` pour une caution. Avec une caution, les factures
+     * suivantes ne retiennent plus rien.
+     *
+     * @param Request $request
+     * @param int $chantier
+     * @return JsonResponse
+     *
+     * @throws ValidationException
+     */
+    public function formeRetenue(Request $request, int $chantier): JsonResponse
+    {
+        abort_unless($request->user()->can('factures.modifier'), 403);
+        $trouve = \App\Models\Chantier::query()->findOrFail($chantier);
+        $donnees = $request->validate([
+            'forme' => ['required', Rule::in(['retenue', 'caution'])],
+            'caution_reference' => ['sometimes', 'nullable', 'string', 'max:200'],
+        ]);
+        $reference = $donnees['forme'] === 'caution' ? trim((string) ($donnees['caution_reference'] ?? '')) : '';
+        if ($donnees['forme'] === 'caution' && $reference === '') {
+            throw ValidationException::withMessages(['caution_reference' => 'Indiquez la référence de la caution bancaire (banque et numéro).']);
+        }
+
+        $trouve->forceFill(['retenue_forme' => $donnees['forme'], 'caution_reference' => $reference === '' ? null : $reference]);
+        if ($trouve->isDirty()) {
+            $trouve->save();
+            activity()
+                ->performedOn($trouve)
+                ->causedBy($request->user())
+                ->event('retenue_forme')
+                ->withProperties(['forme' => $donnees['forme'], 'caution_reference' => $trouve->caution_reference])
+                ->log(sprintf('Chantier %s : %s.', $trouve->numero, $donnees['forme'] === 'caution' ? 'retenue de garantie remplacée par une caution' : 'retour à la retenue de garantie'));
+        }
+
+        return response()->json([
+            'chantier' => ['id' => $trouve->getKey(), 'numero' => $trouve->numero, 'titre' => $trouve->titre],
+            'retenue' => FicheFacture::duChantier($trouve, $request->user())['retenue'] ?? null,
+        ]);
+    }
 }
