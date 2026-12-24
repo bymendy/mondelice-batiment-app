@@ -20,3 +20,9 @@ Schedule::command('factures:rappels')
     ->dailyAt('03:15')
     ->timezone((string) config('app.fuseau_metier', 'Europe/Paris'))
     ->withoutOverlapping();
+
+// Tâche 3.15, lot B : alertes des garanties légales, chaque nuit à 3 h 30 (fuseau métier).
+Schedule::command('chantiers:garanties')
+    ->dailyAt('03:30')
+    ->timezone((string) config('app.fuseau_metier', 'Europe/Paris'))
+    ->withoutOverlapping();

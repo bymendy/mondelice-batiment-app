@@ -98,6 +98,8 @@ class Chantier extends Model
         'retenue_opposition' => 'boolean',
         'retenue_opposition_le' => 'datetime',
         'retenue_opposition_levee_le' => 'date:Y-m-d',
+        // Tâche 3.15, lot B : la fin de parfait achèvement pour laquelle l'alerte est déjà partie.
+        'garantie_alerte_pour' => 'date:Y-m-d',
     ];
 
     /**

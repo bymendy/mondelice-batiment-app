@@ -48,6 +48,8 @@ final class FicheChantier
             'situations' => \App\Services\Situations\FicheSituation::duChantier($chantier, $utilisateur),
             // Tâche 3.14 : les factures émises, l'acompte et les situations à facturer, pour ceux qui voient les factures.
             'factures' => \App\Services\Factures\FicheFacture::duChantier($chantier, $utilisateur),
+            // Tâche 3.15, lot B : les garanties légales, calculées depuis la date de réception. Rien sans réception.
+            'garanties' => GarantiesChantier::pour($chantier),
             // Lot C2 : ce que l'utilisateur peut faire ensuite, s'il a le droit de modifier.
             'passages_possibles' => $utilisateur->can('chantiers.modifier') ? ChangementStatutChantier::possibles($chantier) : [],
             'historique_statuts' => ChantierStatut::query()
