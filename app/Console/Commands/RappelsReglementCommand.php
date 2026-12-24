@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Tenant;
 use App\Services\Devis\AutomatisationsDevis;
+use App\Services\Factures\AlertesRetenue;
 use App\Services\Factures\RappelsReglement;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -33,9 +34,10 @@ class RappelsReglementCommand extends Command
 
     /**
      * @param RappelsReglement $rappels
+     * @param AlertesRetenue $retenues Tâche 3.15, lot A : les alertes de la retenue de garantie.
      * @return int
      */
-    public function handle(RappelsReglement $rappels): int
+    public function handle(RappelsReglement $rappels, AlertesRetenue $retenues): int
     {
         $jour = AutomatisationsDevis::aujourdhui();
 
@@ -50,12 +52,14 @@ class RappelsReglementCommand extends Command
         }
 
         $total = 0;
+        $alertes = 0;
         $echecs = 0;
 
         foreach (Tenant::query()->get() as $entreprise) {
             try {
                 tenancy()->initialize($entreprise);
                 $total += $rappels->executer($jour);
+                $alertes += $retenues->executer($jour);
             } catch (Throwable $erreur) {
                 $echecs++;
                 report($erreur);
@@ -65,7 +69,7 @@ class RappelsReglementCommand extends Command
             }
         }
 
-        $this->info(sprintf('Jour traité : %s. Factures rappelées : %d.', $jour->format('d/m/Y'), $total));
+        $this->info(sprintf('Jour traité : %s. Factures rappelées : %d. Alertes de retenue de garantie : %d.', $jour->format('d/m/Y'), $total, $alertes));
 
         return $echecs === 0 ? self::SUCCESS : self::FAILURE;
     }

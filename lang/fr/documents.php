@@ -73,7 +73,7 @@ return [
         'ordre_cheque' => 'Chèques à l\'ordre de :ordre.',
         'acompte' => 'Acompte de :pct à la commande.',
         // Texte à faire relire par un juriste, comme les conditions générales.
-        'retenue_garantie' => 'Retenue de garantie de :pct du montant :base des travaux, appliquée sur chaque situation. Elle est payable un an après la réception des travaux, sauf réserves non levées (loi n° 71-584 du 16 juillet 1971). Elle peut être remplacée par une caution bancaire.',
+        'retenue_garantie' => 'Retenue de garantie de :pct du montant :base des travaux, appliquée sur chaque situation. Elle est libérée un an après la réception des travaux, sauf opposition motivée du client (loi n° 71-584 du 16 juillet 1971). Elle peut être remplacée par une caution bancaire.',
         'virement' => 'Virement sur le compte : IBAN :iban.',
         'virement_bic' => 'Virement sur le compte : IBAN :iban, BIC :bic.',
         'titre_dechets' => 'Gestion des déchets',

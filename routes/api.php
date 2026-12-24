@@ -562,3 +562,14 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
 Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::put('chantiers/{chantier}/retenue-garantie', [\App\Http\Controllers\ReglementController::class, 'formeRetenue'])->whereNumber('chantier');
 });
+
+/**
+ * Tâche 3.15, lot A : la libération de la retenue de garantie d'un chantier.
+ * Permission factures.modifier, contrôlée dans le contrôleur.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::post('chantiers/{chantier}/retenue-garantie/liberer', [\App\Http\Controllers\RetenueGarantieController::class, 'liberer'])->whereNumber('chantier');
+    Route::post('chantiers/{chantier}/retenue-garantie/liberer/annuler', [\App\Http\Controllers\RetenueGarantieController::class, 'annulerLiberation'])->whereNumber('chantier');
+    Route::post('chantiers/{chantier}/retenue-garantie/opposition', [\App\Http\Controllers\RetenueGarantieController::class, 'opposition'])->whereNumber('chantier');
+    Route::post('chantiers/{chantier}/retenue-garantie/opposition/lever', [\App\Http\Controllers\RetenueGarantieController::class, 'leverOpposition'])->whereNumber('chantier');
+});

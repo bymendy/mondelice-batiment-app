@@ -46,7 +46,9 @@ final class FicheFacture
             'montant_regle' => (float) $facture->montant_regle,
             'reste_du' => self::resteDu($facture),
             // Lot C : la retenue de garantie. Le net à payer est le total moins la retenue ; le reste exigible ne compte pas la retenue.
-            'retenue' => $facture->retenue_pct === null ? null : ['pourcentage' => (float) $facture->retenue_pct, 'base' => $facture->retenue_base, 'montant' => (float) $facture->retenue_montant],
+            'retenue' => $facture->retenue_pct === null ? null : ['pourcentage' => (float) $facture->retenue_pct, 'base' => $facture->retenue_base, 'montant' => (float) $facture->retenue_montant,
+                // Tâche 3.15, lot A : le jour où cette retenue est devenue exigible.
+                'liberee_le' => LiberationRetenue::pourFacture($facture)],
             'net_a_payer' => round((float) $facture->total_ttc - (float) $facture->retenue_montant, 2),
             'reste_exigible' => self::etatReglement($facture) === null ? null : GestionReglements::resteExigible($facture) / 100,
             'etat_reglement' => self::etatReglement($facture),
@@ -157,12 +159,25 @@ final class FicheFacture
      */
     public static function enRetard(Facture $facture): bool
     {
-        return (string) $facture->statut === Facture::EMISE
-            && (string) $facture->type !== Facture::AVOIR
-            && $facture->echeance_le !== null
-            // Lot C : une facture dont il ne reste que la retenue de garantie n'est pas en retard.
-            && GestionReglements::resteExigible($facture) > 0
-            && $facture->echeance_le->toDateString() < Carbon::now(GestionPlanning::FUSEAU)->toDateString();
+        if ((string) $facture->statut !== Facture::EMISE || (string) $facture->type === Facture::AVOIR || $facture->echeance_le === null) {
+            return false;
+        }
+        $aujourdhui = Carbon::now(GestionPlanning::FUSEAU)->toDateString();
+        $echeance = $facture->echeance_le->toDateString();
+        $reste = GestionReglements::resteDu($facture);
+        $retenue = max(0, (int) round(((float) $facture->retenue_montant) * 100));
+        $liberee = LiberationRetenue::pourFacture($facture);
+
+        // Lot C : une facture dont il ne reste que la retenue de garantie n'est pas en retard.
+        if ($liberee === null) {
+            return $reste - $retenue > 0 && $echeance < $aujourdhui;
+        }
+        // Tâche 3.15, lot A : la retenue est libérée. Sa part a pour échéance le jour de la libération.
+        if ($reste > $retenue) {
+            return $echeance < $aujourdhui;
+        }
+
+        return $reste > 0 && max($echeance, $liberee) < $aujourdhui;
     }
 
     /**
@@ -280,6 +295,41 @@ final class FicheFacture
             'caution_reference' => $chantier->caution_reference,
             'retenu' => $retenu / 100,
             'reste_retenu' => $reste / 100,
+        ] + self::liberation($chantier, $devis);
+    }
+
+    /**
+     * Où en est la libération de la retenue du chantier (tâche 3.15, lot A).
+     *
+     * @param Chantier $chantier
+     * @param \App\Models\Devis $devis Le devis accepté du chantier.
+     * @return array<string, mixed>
+     */
+    private static function liberation(Chantier $chantier, \App\Models\Devis $devis): array
+    {
+        $etat = LiberationRetenue::etat($chantier, $devis->type_marche);
+        $prevue = (float) $devis->retenue_garantie_pct > 0;
+        $actions = [];
+        if ($prevue && ! $etat['liberee']) {
+            $actions = ['liberer', $chantier->retenue_opposition ? 'lever_opposition' : 'opposition'];
+        } elseif ($prevue && $etat['origine'] === LiberationRetenue::ECHEANCE) {
+            // Une opposition reçue à temps, mais notée en retard.
+            $actions = ['opposition'];
+        } elseif ($prevue && $etat['origine'] === LiberationRetenue::MANUELLE) {
+            $echeance = $etat['echeance_le'];
+            $actions = $echeance !== null && $echeance <= Carbon::now(GestionPlanning::FUSEAU)->toDateString() ? [] : ['annuler_liberation'];
+        }
+
+        return [
+            // L'échéance légale : un an après la réception. Rien sans réception, ni pour un marché public.
+            'echeance_le' => $etat['echeance_le'],
+            'liberee' => $etat['liberee'],
+            'liberee_le' => $etat['liberee_le'],
+            // echeance, manuelle ou caution.
+            'liberation_origine' => $etat['origine'],
+            'liberation_prevue_le' => $etat['prevue_le'],
+            'opposition' => ! $chantier->retenue_opposition ? null : ['motif' => $chantier->retenue_opposition_motif, 'depuis' => FichePlanning::heure($chantier->retenue_opposition_le)],
+            'actions_possibles' => $actions,
         ];
     }
 }

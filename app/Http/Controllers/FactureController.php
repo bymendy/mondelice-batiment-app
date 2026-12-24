@@ -47,10 +47,11 @@ class FactureController extends Controller
             }
         }
         if (filter_var($filtres['en_retard'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            // Tâche 3.15, lot A : le retard dépend de la libération de la retenue. La base écarte ce qui
+            // ne peut pas être en retard ; le calcul de la fiche tranche (voir `liste`).
             $requete->where('statut', Facture::EMISE)->where('type', '<>', Facture::AVOIR)
-                ->where('echeance_le', '<', Carbon::now(GestionPlanning::FUSEAU)->toDateString())
-                // Lot C : la retenue de garantie n'est pas exigible.
-                ->whereRaw('total_ttc - retenue_montant - montant_regle > 0');
+                ->whereNotNull('echeance_le')
+                ->whereRaw('total_ttc - montant_regle > 0');
         }
 
         if (filter_var($filtres['reglements_a_saisir'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
@@ -60,7 +61,7 @@ class FactureController extends Controller
             $requete->where('litige', filter_var($filtres['litige'], FILTER_VALIDATE_BOOLEAN));
         }
 
-        return response()->json(['data' => $this->liste($request, $requete)]);
+        return response()->json(['data' => $this->liste($request, $requete, filter_var($filtres['en_retard'] ?? false, FILTER_VALIDATE_BOOLEAN))]);
     }
 
     /**
@@ -204,9 +205,10 @@ class FactureController extends Controller
     /**
      * @param Request $request
      * @param \Illuminate\Database\Eloquent\Builder<Facture> $requete
+     * @param bool $enRetard Ne garder que les factures en retard.
      * @return list<array<string, mixed>>
      */
-    private function liste(Request $request, $requete): array
+    private function liste(Request $request, $requete, bool $enRetard = false): array
     {
         $lecteur = $request->user();
 
@@ -216,6 +218,8 @@ class FactureController extends Controller
             ->orderByDesc('id')
             ->limit(500)
             ->get()
+            ->filter(fn (Facture $facture): bool => ! $enRetard || FicheFacture::enRetard($facture))
+            ->values()
             ->map(fn (Facture $facture): array => FicheFacture::pour($facture, $lecteur))
             ->all();
     }

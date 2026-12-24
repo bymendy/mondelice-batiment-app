@@ -93,6 +93,11 @@ class Chantier extends Model
         'statut_change_le' => 'datetime',
         'reception_avec_reserves' => 'boolean',
         'reserves_levees_le' => 'date:Y-m-d',
+        // Tâche 3.15, lot A : la libération de la retenue de garantie.
+        'retenue_liberee_le' => 'date:Y-m-d',
+        'retenue_opposition' => 'boolean',
+        'retenue_opposition_le' => 'datetime',
+        'retenue_opposition_levee_le' => 'date:Y-m-d',
     ];
 
     /**

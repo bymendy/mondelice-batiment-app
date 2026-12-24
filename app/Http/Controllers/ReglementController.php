@@ -156,6 +156,8 @@ class ReglementController extends Controller
 
         $trouve->forceFill(['retenue_forme' => $donnees['forme'], 'caution_reference' => $reference === '' ? null : $reference]);
         if ($trouve->isDirty()) {
+            // Tâche 3.15, lot A : une caution libère ce qui était retenu ; le retour à la retenue annule cette libération.
+            \App\Services\Factures\LiberationRetenue::suivreForme($trouve, $request->user());
             $trouve->save();
             activity()
                 ->performedOn($trouve)

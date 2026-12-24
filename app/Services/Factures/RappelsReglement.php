@@ -62,10 +62,13 @@ final class RappelsReglement
     /**
      * Le jour d'où part le délai : l'échéance, ou le dernier paiement s'il est plus récent.
      *
+     * Tâche 3.15, lot A : s'il ne reste que la retenue de garantie, le délai part de sa libération.
+     *
      * @param Facture $facture
+     * @param Carbon|null $aujourdhui Jour de référence (aujourd'hui par défaut).
      * @return string|null AAAA-MM-JJ ; rien pour une facture sans échéance.
      */
-    public static function depart(Facture $facture): ?string
+    public static function depart(Facture $facture, ?Carbon $aujourdhui = null): ?string
     {
         if ($facture->echeance_le === null) {
             return null;
@@ -75,18 +78,26 @@ final class RappelsReglement
             ->where('statut', Paiement::ACTIF)
             ->max(fn (Paiement $p): string => $p->date_paiement->toDateString());
 
-        return $dernier !== null && $dernier > $echeance ? $dernier : $echeance;
+        $depart = $dernier !== null && $dernier > $echeance ? $dernier : $echeance;
+        $retenue = (int) round(((float) $facture->retenue_montant) * 100);
+        if ($retenue > 0 && GestionReglements::resteDu($facture) <= $retenue) {
+            $liberee = LiberationRetenue::pourFacture($facture, $aujourdhui);
+            $depart = $liberee !== null && $liberee > $depart ? $liberee : $depart;
+        }
+
+        return $depart;
     }
 
     /**
      * Pourquoi cette facture ne reçoit pas de rappel, s'il y a une raison.
      *
      * @param Facture $facture
+     * @param Carbon|null $aujourdhui Jour de référence (aujourd'hui par défaut).
      * @return string|null sans_objet, desactive, collectivite ou litige ; rien : elle est rappelée.
      */
-    public static function suspension(Facture $facture): ?string
+    public static function suspension(Facture $facture, ?Carbon $aujourdhui = null): ?string
     {
-        if ((string) $facture->statut !== Facture::EMISE || (string) $facture->type === Facture::AVOIR || GestionReglements::resteExigible($facture) <= 0) {
+        if ((string) $facture->statut !== Facture::EMISE || (string) $facture->type === Facture::AVOIR || GestionReglements::resteExigible($facture, $aujourdhui) <= 0) {
             return 'sans_objet';
         }
         if (! self::actifs()) {
@@ -144,16 +155,16 @@ final class RappelsReglement
             ->where('litige', false)
             ->whereNotNull('echeance_le')
             ->where('rappel_niveau', '<', 4)
-            ->with(['client', 'paiements'])
+            ->with(['client', 'paiements', 'chantier', 'devis'])
             ->orderBy('id')
             ->get();
 
         foreach ($factures as $facture) {
             try {
-                if (self::suspension($facture) !== null) {
+                if (self::suspension($facture, $jour) !== null) {
                     continue;
                 }
-                $depart = Carbon::parse((string) self::depart($facture), AutomatisationsDevis::fuseau())->startOfDay();
+                $depart = Carbon::parse((string) self::depart($facture, $jour), AutomatisationsDevis::fuseau())->startOfDay();
                 $jours = (int) round($depart->diffInDays($jour, false));
                 $niveau = 0;
                 foreach ($seuils as $rang => $seuil) {
@@ -164,7 +175,7 @@ final class RappelsReglement
                 }
 
                 $facture->forceFill(['rappel_niveau' => $niveau, 'rappel_le' => $jour->toDateString()])->save();
-                $reste = GestionReglements::resteExigible($facture) / 100;
+                $reste = GestionReglements::resteExigible($facture, $jour) / 100;
 
                 OrigineAction::systeme(self::REGLE, fn () => activity()
                     ->performedOn($facture)

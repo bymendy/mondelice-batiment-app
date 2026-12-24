@@ -593,7 +593,8 @@ class GestionFactures
         }
         $base = ProfilEntreprise::conditions()->retenue_garantie_base === 'ht' ? 'ht' : 'ttc';
         // Une caution bancaire remplace la retenue : le taux reste noté, rien n'est retenu.
-        $caution = (string) $chantier->retenue_forme === 'caution';
+        // Tâche 3.15, lot A : une retenue déjà libérée ne retient plus rien non plus.
+        $caution = (string) $chantier->retenue_forme === 'caution' || LiberationRetenue::date($chantier, $devis?->type_marche) !== null;
 
         return ['pct' => $pct100 / 100, 'base' => $base, 'montant' => $caution ? 0 : CalculFacture::retenue($situation, $pct100, $base)];
     }

@@ -260,11 +260,19 @@ class GestionReglements
      * retenue de garantie (lot C). La retenue devient exigible à sa
      * libération, un an après la réception : tâche 3.15.
      *
+     * Tâche 3.15, lot A : une retenue libérée est exigible.
+     *
      * @param Facture $facture
+     * @param Carbon|null $aujourdhui Jour de référence (aujourd'hui par défaut).
      * @return int Jamais négatif.
      */
-    public static function resteExigible(Facture $facture): int
+    public static function resteExigible(Facture $facture, ?Carbon $aujourdhui = null): int
     {
-        return max(0, self::resteDu($facture) - max(0, GestionSituations::cts($facture->retenue_montant)));
+        $retenue = max(0, GestionSituations::cts($facture->retenue_montant));
+        if ($retenue > 0 && LiberationRetenue::pourFacture($facture, $aujourdhui) !== null) {
+            $retenue = 0;
+        }
+
+        return max(0, self::resteDu($facture) - $retenue);
     }
 }
