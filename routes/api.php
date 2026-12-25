@@ -573,3 +573,12 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::post('chantiers/{chantier}/retenue-garantie/opposition', [\App\Http\Controllers\RetenueGarantieController::class, 'opposition'])->whereNumber('chantier');
     Route::post('chantiers/{chantier}/retenue-garantie/opposition/lever', [\App\Http\Controllers\RetenueGarantieController::class, 'leverOpposition'])->whereNumber('chantier');
 });
+
+/**
+ * Tâche 3.15, lot D : le fil du chantier, qui réunit le journal du chantier,
+ * de ses situations et de ses factures. Permission chantiers.voir, contrôlée
+ * dans le contrôleur ; chaque famille suit ensuite son propre droit de voir.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('chantiers/{chantier}/fil', [\App\Http\Controllers\FilChantierController::class, 'index'])->whereNumber('chantier');
+});
