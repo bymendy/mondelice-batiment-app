@@ -118,6 +118,8 @@ final class FicheFacture
             // Lot B : ce qui est encaissé sur ces factures, et ce qui reste à encaisser.
             'encaisse_ttc' => round((float) (clone $emises)->sum('montant_regle'), 2),
             'reste_a_encaisser_ttc' => round((float) (clone $emises)->sum('total_ttc') - (float) (clone $emises)->sum('montant_regle'), 2),
+            // Tâche 3.15, lot C : la jauge du paiement (part du marché facturée, part payée) et ce qui manque pour solder le chantier.
+            'paiement' => self::paiement($chantier),
             // Lot C : la retenue de garantie du chantier.
             'retenue' => $devis === null ? null : self::retenueDuChantier($chantier, $devis, (clone $emises)->get(['total_ttc', 'montant_regle', 'retenue_montant'])),
             'acompte' => $devis === null ? null : [
@@ -330,6 +332,33 @@ final class FicheFacture
             'liberation_prevue_le' => $etat['prevue_le'],
             'opposition' => ! $chantier->retenue_opposition ? null : ['motif' => $chantier->retenue_opposition_motif, 'depuis' => FichePlanning::heure($chantier->retenue_opposition_le)],
             'actions_possibles' => $actions,
+        ];
+    }
+
+    /**
+     * La jauge du paiement d'un chantier (tâche 3.15, lot C) : la part du
+     * marché déjà facturée, la part déjà payée, et ce qui manque pour que
+     * le chantier soit soldé.
+     *
+     * @param Chantier $chantier
+     * @return array<string, mixed>
+     */
+    private static function paiement(Chantier $chantier): array
+    {
+        $etat = \App\Services\Chantiers\ClotureFinanciere::etat($chantier);
+
+        return [
+            'marche_ttc' => $etat['marche_ttc'],
+            'facture_ttc' => $etat['facture_ttc'],
+            'encaisse_ttc' => $etat['encaisse_ttc'],
+            // De 0 à 100, par rapport au marché TTC (devis accepté et avenants acceptés). Rien sans marché.
+            'pourcentage_facture' => $etat['pourcentage_facture'],
+            'pourcentage_paye' => $etat['pourcentage_paye'],
+            'tout_paye' => $etat['tout_paye'],
+            'reste_a_faire' => array_map(
+                fn (string $raison): array => ['code' => $raison, 'message' => \App\Services\Chantiers\ClotureFinanciere::RAISONS[$raison]],
+                $etat['raisons']
+            ),
         ];
     }
 }

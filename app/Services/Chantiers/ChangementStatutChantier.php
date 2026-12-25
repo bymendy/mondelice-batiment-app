@@ -33,8 +33,9 @@ use Illuminate\Validation\ValidationException;
  * réception et les réserves, « Soldé » la date du solde. Il écrit une ligne
  * d'historique et une entrée au journal, dans la même transaction.
  *
- * « Soldé » et « SAV » se posent à la main pour l'instant ; ils deviendront
- * automatiques avec les factures et les tickets SAV.
+ * « SAV » se pose à la main pour l'instant ; il deviendra automatique avec
+ * les tickets SAV. Depuis la tâche 3.15, lot C, « Soldé » se pose tout seul
+ * quand tout est payé (voir ClotureFinanciere) ; il reste possible à la main.
  */
 class ChangementStatutChantier
 {
@@ -114,7 +115,8 @@ class ChangementStatutChantier
                     'statut' => $vers,
                     'libelle' => StatutsChantier::libelle($vers),
                     'motif_requis' => self::motifRequis($depuis, $vers),
-                    'confirmation_requise' => self::confirmationRequise($vers),
+                    // Tâche 3.15, lot C : solder un chantier où tout n'est pas payé demande une confirmation.
+                    'confirmation_requise' => self::confirmationRequise($vers) || ($vers === 'solde' && ClotureFinanciere::raisonsDeConfirmer($chantier) !== []),
                     'retour_arriere' => self::retourArriere($depuis, $vers),
                 ];
             }
@@ -172,6 +174,19 @@ class ChangementStatutChantier
             throw ValidationException::withMessages($erreurs);
         }
 
+        // Tâche 3.15, lot C : solder à la main un chantier où il reste à facturer ou à payer demande une confirmation.
+        if ($vers === 'solde' && ! ($donnees['confirmation'] ?? false)) {
+            $raisons = ClotureFinanciere::raisonsDeConfirmer($chantier);
+            if ($raisons !== []) {
+                throw new HttpResponseException(response()->json([
+                    'message' => 'Tout n\'est pas payé sur ce chantier. Confirmez le passage à « Soldé ».',
+                    'motif' => 'confirmation_requise',
+                    'statut' => $vers,
+                    'raisons' => array_map(fn (string $raison): array => ['code' => $raison, 'message' => ClotureFinanciere::RAISONS[$raison]], $raisons),
+                ], 409));
+            }
+        }
+
         if (self::confirmationRequise($vers) && ! ($donnees['confirmation'] ?? false)) {
             throw new HttpResponseException(response()->json([
                 'message' => sprintf('Confirmez le passage du chantier à « %s ».', StatutsChantier::libelle($vers)),
@@ -226,6 +241,11 @@ class ChangementStatutChantier
                     StatutsChantier::libelle($depuis),
                     StatutsChantier::libelle($vers)
                 ));
+
+            // Tâche 3.15, lot C : un chantier réceptionné alors que tout est déjà payé passe à « Soldé » dans la foulée.
+            if ($vers === 'receptionne') {
+                ClotureFinanciere::suivre($chantier, $auteur);
+            }
         });
 
         return $chantier;

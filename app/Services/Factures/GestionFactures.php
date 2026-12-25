@@ -265,6 +265,11 @@ class GestionFactures
             $facture->forceFill(['statut' => Facture::ANNULEE, 'annulee_le' => now(), 'annulee_par' => $auteur->getKey()])->save();
             $this->journal($avoir, 'avoir_emis', $auteur, ['motif' => $motif, 'facture_annulee' => $facture->numero], sprintf('Avoir %s émis : il annule la facture %s.', $avoir->numero, $facture->numero));
             $this->journal($facture, 'facture_annulee', $auteur, ['motif' => $motif, 'avoir' => $avoir->numero], sprintf('Facture %s annulée par l\'avoir %s.', $facture->numero, $avoir->numero));
+            // Tâche 3.15, lot C : après un avoir, le statut du chantier suit ses paiements.
+            $chantier = Chantier::query()->find($facture->chantier_id);
+            if ($chantier !== null) {
+                \App\Services\Chantiers\ClotureFinanciere::suivre($chantier, $auteur);
+            }
 
             return $avoir;
         });

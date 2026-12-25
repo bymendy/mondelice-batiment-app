@@ -88,6 +88,8 @@ class GestionReglements
             $this->journal($facture, 'paiement_enregistre', $auteur, [
                 'paiement_id' => $paiement->getKey(), 'montant' => $montant / 100, 'mode' => $donnees['mode'], 'date_paiement' => $date,
             ], sprintf('Facture %s : paiement de %s € enregistré.', $facture->numero, number_format($montant / 100, 2, ',', ' ')));
+            // Tâche 3.15, lot C : un chantier réceptionné dont tout est payé passe à « Soldé ».
+            $this->cloture($facture, $auteur);
 
             return $paiement;
         });
@@ -122,6 +124,8 @@ class GestionReglements
             $this->journal($facture, 'paiement_annule', $auteur, [
                 'paiement_id' => $paiement->getKey(), 'montant' => (float) $paiement->montant, 'motif' => $motif,
             ], sprintf('Facture %s : paiement de %s € annulé.', $facture->numero, number_format((float) $paiement->montant, 2, ',', ' ')));
+            // Tâche 3.15, lot C : un chantier soldé dont un paiement est annulé revient à « Réceptionné ».
+            $this->cloture($facture, $auteur, true);
 
             return $facture;
         });
@@ -274,5 +278,21 @@ class GestionReglements
         }
 
         return max(0, self::resteDu($facture) - $retenue);
+    }
+
+    /**
+     * Met le statut du chantier en accord avec ses paiements (tâche 3.15, lot C).
+     *
+     * @param Facture $facture
+     * @param User $auteur La personne dont le geste déclenche le passage.
+     * @param bool $retour Vrai après l'annulation d'un paiement.
+     * @return void
+     */
+    private function cloture(Facture $facture, User $auteur, bool $retour = false): void
+    {
+        $chantier = \App\Models\Chantier::query()->find($facture->chantier_id);
+        if ($chantier !== null) {
+            \App\Services\Chantiers\ClotureFinanciere::suivre($chantier, $auteur, $retour);
+        }
     }
 }
