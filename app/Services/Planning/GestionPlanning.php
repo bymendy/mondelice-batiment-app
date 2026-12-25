@@ -176,6 +176,9 @@ class GestionPlanning
                 ->causedBy($auteur)
                 ->event('updated')
                 ->withProperties([
+                    // Tâche 3.15, lot E : le chantier de l'intervention, et celui d'avant si elle a changé de chantier (fil du chantier).
+                    'chantier_id' => $apres['chantier_id'],
+                    'chantier_avant_id' => $avant['chantier_id'],
                     'avant' => array_intersect_key($avant, $changes),
                     'apres' => $changes,
                     // Les notes ne sont pas recopiées au journal.

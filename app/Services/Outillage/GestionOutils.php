@@ -141,7 +141,7 @@ class GestionOutils
         }
 
         return DB::transaction(function () use ($outil, $type, $jour, $note, $fiche, $plus, $auteur): OutilEvenement {
-            $avant = ['etat' => (string) $outil->etat, 'place' => (string) $outil->place];
+            $avant = ['etat' => (string) $outil->etat, 'place' => (string) $outil->place, 'chantier_id' => $outil->chantier_id === null ? null : (int) $outil->chantier_id];
             $outil->forceFill($fiche)->save();
 
             $evenement = new OutilEvenement();
@@ -171,6 +171,8 @@ class GestionOutils
                     'etat' => ['de' => $avant['etat'], 'vers' => (string) $outil->etat],
                     'place' => ['de' => $avant['place'], 'vers' => (string) $outil->place],
                     'chantier_id' => $plus['chantier_id'],
+                    // Tâche 3.15, lot E : le chantier où était l'outil avant ce mouvement (fil du chantier).
+                    'chantier_avant_id' => $avant['chantier_id'],
                     'detenteur_id' => $plus['detenteur_id'],
                     'reparateur' => $plus['reparateur'],
                     'resultat' => $plus['resultat'],

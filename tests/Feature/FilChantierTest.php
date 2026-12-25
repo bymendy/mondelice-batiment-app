@@ -241,7 +241,8 @@ class FilChantierTest extends TestCase
             ->assertJsonPath('chantier.id', $chantier)
             ->assertJsonPath('familles', [
                 ['famille' => 'statut', 'libelle' => 'Statut'], ['famille' => 'chantier', 'libelle' => 'Chantier'], ['famille' => 'travaux', 'libelle' => 'Travaux'],
-                ['famille' => 'facturation', 'libelle' => 'Facturation'], ['famille' => 'garanties', 'libelle' => 'Garanties'],
+                ['famille' => 'facturation', 'libelle' => 'Facturation'], ['famille' => 'garanties', 'libelle' => 'Garanties'], ['famille' => 'achats', 'libelle' => 'Achats'],
+                ['famille' => 'planning', 'libelle' => 'Planning'], ['famille' => 'pointages', 'libelle' => 'Pointages'], ['famille' => 'outillage', 'libelle' => 'Outillage'],
             ])
             ->json();
         $lignes = $reponse['data'];
@@ -339,7 +340,7 @@ class FilChantierTest extends TestCase
 
         // Le Commercial voit le chantier, pas ses situations ni ses factures : ni travaux, ni facturation, ni retenue de garantie.
         $reponse = $this->fil($chantier, ['par_page' => 100], $this->commercial)->assertOk()
-            ->assertJsonPath('familles', [['famille' => 'statut', 'libelle' => 'Statut'], ['famille' => 'chantier', 'libelle' => 'Chantier'], ['famille' => 'garanties', 'libelle' => 'Garanties']])
+            ->assertJsonPath('familles', [['famille' => 'statut', 'libelle' => 'Statut'], ['famille' => 'chantier', 'libelle' => 'Chantier'], ['famille' => 'garanties', 'libelle' => 'Garanties'], ['famille' => 'planning', 'libelle' => 'Planning']])
             ->json('data');
         $this->assertEqualsCanonicalizing(['statut', 'chantier', 'garanties'], array_values(array_unique(array_column($reponse, 'famille'))));
         $evenements = array_column($reponse, 'evenement');

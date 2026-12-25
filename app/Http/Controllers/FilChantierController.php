@@ -9,8 +9,10 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Le fil du chantier (tâche 3.15, lot D) : le journal du chantier, de ses
- * situations et de ses factures, dans une seule liste ordonnée.
+ * Le fil du chantier (tâche 3.15, lots D et E) : le journal du chantier, de ses
+ * situations, de ses factures, de ses commandes, de son stock, de son planning
+ * et de son outillage, et ses heures pointées jour par jour, dans une seule
+ * liste ordonnée.
  *
  * Voir le fil demande chantiers.voir. Chaque famille suit ensuite son
  * propre droit de voir : voir App\Services\Chantiers\FilChantier.
@@ -39,7 +41,7 @@ class FilChantierController extends Controller
             'par_page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        $visibles = FilChantier::famillesVisibles($request->user());
+        $visibles = FilChantier::famillesVisibles($request->user(), $trouve);
         $page = FilChantier::page($trouve, $request->user(), $donnees['famille'] ?? [], (int) ($donnees['par_page'] ?? FilChantier::PAR_PAGE));
 
         return response()->json(array_merge($page->toArray(), [
