@@ -95,7 +95,11 @@
     table.lignes tbody.ligne { break-inside: avoid; page-break-inside: avoid; }
     tr.avec-descriptif td { border-bottom: 0; padding-bottom: 1pt; }
     tr.descriptif td { text-align: left; white-space: normal; padding-top: 0; color: #3a4350; }
-    table.lignes th.designation { width: 44%; }
+    table.lignes th { width: 1%; }
+    table.lignes th.designation { width: auto; }
+    table.lignes th, table.lignes td { padding-left: 4pt; padding-right: 4pt; }
+    /* Les mentions restent ensemble : si elles ne tiennent pas en bas d'une page, elles passent en entier à la suivante. */
+    .mentions { break-inside: avoid; page-break-inside: avoid; }
     table.totaux tr.net td { border-top: 0.6pt solid #c9d1dc; font-weight: bold; font-size: 10.5pt; }
     table.detail-tva { width: 100%; border-collapse: collapse; margin-top: 10pt; font-size: 8pt; }
     table.detail-tva th { text-align: right; font-weight: bold; color: #5a6573; padding: 2pt 4pt; border-bottom: 0.6pt solid #c9d1dc; white-space: nowrap; }
