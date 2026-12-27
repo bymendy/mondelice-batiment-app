@@ -174,6 +174,12 @@ class Parametre extends Model
             'defaut' => 15,
             'regle' => 'integer|min:0|max:180',
         ],
+        // Tâche 3.14, lot D1 (choix B du 27 décembre 2026).
+        'factures_descriptifs' => [
+            'libelle' => 'Factures : imprimer le descriptif complet de chaque ligne (sinon, les titres seuls)',
+            'defaut' => true,
+            'regle' => 'boolean',
+        ],
     ];
 
     /**

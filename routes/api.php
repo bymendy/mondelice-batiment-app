@@ -582,3 +582,12 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
 Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::get('chantiers/{chantier}/fil', [\App\Http\Controllers\FilChantierController::class, 'index'])->whereNumber('chantier');
 });
+
+/**
+ * Tâche 3.14, lot D1 : le PDF de la facture. Permission factures.voir,
+ * contrôlée dans le contrôleur. Un brouillon s'imprime avec la marque
+ * « Brouillon », sans numéro.
+ */
+Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
+    Route::get('factures/{facture}/pdf', [\App\Http\Controllers\FacturePdfController::class, 'show'])->whereNumber('facture');
+});
