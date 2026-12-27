@@ -446,7 +446,7 @@ final class DocumentFacture
                 'prix_unitaire' => $source === null ? '' : $this->format->montant($source->prix_unitaire_ht),
                 // Le montant de la ligne au marché, remises comprises.
                 'marche' => $this->format->montant($ligne->montant_ligne),
-                'avancement' => $this->format->pourcentage($ligne->pourcentage),
+                'avancement' => $this->avancement($ligne),
                 'tva' => $this->format->pourcentage($ligne->taux_tva),
                 'total' => $this->format->montant($centimes / 100),
             ];
@@ -488,7 +488,7 @@ final class DocumentFacture
         }
 
         $totaux[] = $ligne($this->t('totaux.ht'), $facture->total_ht, 'ht');
-        foreach ($facture->detail_tva ?? [] as $taux) {
+        foreach ($this->tauxUtiles($facture) as $taux) {
             $totaux[] = $ligne($this->t('totaux.tva', [
                 'taux' => $this->format->pourcentage($taux['taux'] ?? 0),
                 'base' => $this->format->montant($taux['base_ht'] ?? 0),
@@ -522,19 +522,74 @@ final class DocumentFacture
             return [];
         }
         $detail = [];
-        foreach ($facture->detail_tva ?? [] as $taux) {
+        foreach ($this->tauxUtiles($facture) as $taux) {
             $detail[] = [
                 'taux' => $this->format->pourcentage($taux['taux'] ?? 0),
                 'travaux_ht' => $this->format->montant($taux['travaux_ht'] ?? 0),
                 'travaux_tva' => $this->format->montant($taux['travaux_tva'] ?? 0),
-                'acompte_ht' => $this->format->montant(-1 * (float) ($taux['acompte_deduit_ht'] ?? 0)),
-                'acompte_tva' => $this->format->montant(-1 * (float) ($taux['acompte_deduit_tva'] ?? 0)),
+                'acompte_ht' => $this->format->montant($this->moins($taux['acompte_deduit_ht'] ?? 0)),
+                'acompte_tva' => $this->format->montant($this->moins($taux['acompte_deduit_tva'] ?? 0)),
                 'base_ht' => $this->format->montant($taux['base_ht'] ?? 0),
                 'tva' => $this->format->montant($taux['tva'] ?? 0),
             ];
         }
 
         return $detail;
+    }
+
+    /**
+     * L'avancement d'une ligne. Si la ligne avait déjà avancé à la situation
+     * précédente, les deux pourcentages sont imprimés (« 50 % → 100 % ») :
+     * le client voit d'où vient le montant de la période.
+     *
+     * @param SituationLigne $ligne
+     * @return string
+     */
+    private function avancement(SituationLigne $ligne): string
+    {
+        $avant = round((float) $ligne->pourcentage_precedent, 2);
+        $apres = round((float) $ligne->pourcentage, 2);
+        if ($avant != 0.0 && $avant != $apres) {
+            return $this->t('facture.avancement_de_a', ['avant' => $this->format->pourcentage($avant), 'apres' => $this->format->pourcentage($apres)]);
+        }
+
+        return $this->format->pourcentage($apres);
+    }
+
+    /**
+     * Les taux de TVA à imprimer : un taux sans travaux, sans base et sans TVA
+     * n'apporte rien. Si tous sont à zéro, ils sont tous gardés.
+     *
+     * @param Facture $facture
+     * @return list<array<string, mixed>>
+     */
+    private function tauxUtiles(Facture $facture): array
+    {
+        $tous = array_values($facture->detail_tva ?? []);
+        $utiles = array_values(array_filter($tous, function (array $taux): bool {
+            foreach (['travaux_ht', 'acompte_deduit_ht', 'base_ht', 'tva'] as $cle) {
+                if (round((float) ($taux[$cle] ?? 0), 2) != 0.0) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
+
+        return $utiles === [] ? $tous : $utiles;
+    }
+
+    /**
+     * L'opposé d'un montant, sans jamais donner « -0,00 ».
+     *
+     * @param float|int|string|null $montant
+     * @return float
+     */
+    private function moins(float|int|string|null $montant): float
+    {
+        $valeur = round((float) $montant, 2);
+
+        return $valeur == 0.0 ? 0.0 : -$valeur;
     }
 
     /**

@@ -219,12 +219,19 @@ class FacturePdfTest extends TestCase
             $this->assertStringContainsString($attendu, $page, "Absent de la facture de situation : {$attendu}");
         }
         $this->assertStringNotContainsString('Facture de solde', $page);
+        // Correctif du 27 décembre 2026 : un taux sans travaux n'est pas imprimé, un zéro ne porte pas de signe moins,
+        // et le descriptif a sa propre ligne, sous la ligne du marché.
+        $this->assertStringNotContainsString('TVA ' . $this->format->pourcentage(20) . ' sur', $page);
+        $this->assertStringNotContainsString('-' . $this->format->montant(0), $page);
+        $this->assertStringContainsString('<tr class="descriptif">', $page);
 
         // Tout est fait : la dernière situation est la facture de solde.
         $seconde = $this->situationValidee($chantier, [['ligne_devis_id' => $carrelage, 'pourcentage' => 100], ['ligne_devis_id' => $peinture, 'pourcentage' => 100]]);
         $solde = $this->emettre($chantier, ['type' => 'situation', 'situation_id' => $seconde]);
         $page = $this->page((int) $solde['id']);
-        foreach (['Facture de solde', $solde['numero'], 'sur devis n° ' . $devis, $this->format->pourcentage(100), 'Travaux déjà constatés HT', $this->format->montant(6580)] as $attendu) {
+        foreach (['Facture de solde', $solde['numero'], 'sur devis n° ' . $devis, $this->format->pourcentage(100), 'Travaux déjà constatés HT', $this->format->montant(6580),
+            // Une ligne déjà avancée montre d'où elle vient.
+            $this->format->pourcentage(50) . ' → ' . $this->format->pourcentage(100)] as $attendu) {
             $this->assertStringContainsString($attendu, $page, "Absent de la facture de solde : {$attendu}");
         }
         $this->assertStringNotContainsString('Situation n° 2', $page);

@@ -125,6 +125,7 @@ return [
         'ligne_acompte' => 'Acompte de :pct sur le devis n° :numero',
         'ligne_avoir' => 'Annulation de la facture n° :numero',
         'ligne_inconnue' => 'Ligne du marché',
+        'avancement_de_a' => ':avant → :apres',
         'colonnes' => [
             'marche' => 'Marché HT',
             'avancement' => 'Avancement',

@@ -91,6 +91,11 @@
     .cgv p { margin: 0 0 3pt 0; white-space: pre-line; text-align: justify; }
     .accord td { width: 33.33%; vertical-align: top; height: 62pt; font-size: 8.5pt; color: #5a6573; }
     .titre h1 { font-size: 19pt; white-space: nowrap; }
+    /* Le descriptif d'une ligne de situation est écrit sous la ligne, sur toute la largeur. Les deux restent sur la même page. */
+    table.lignes tbody.ligne { break-inside: avoid; page-break-inside: avoid; }
+    tr.avec-descriptif td { border-bottom: 0; padding-bottom: 1pt; }
+    tr.descriptif td { text-align: left; white-space: normal; padding-top: 0; color: #3a4350; }
+    table.lignes th.designation { width: 44%; }
     table.totaux tr.net td { border-top: 0.6pt solid #c9d1dc; font-weight: bold; font-size: 10.5pt; }
     table.detail-tva { width: 100%; border-collapse: collapse; margin-top: 10pt; font-size: 8pt; }
     table.detail-tva th { text-align: right; font-weight: bold; color: #5a6573; padding: 2pt 4pt; border-bottom: 0.6pt solid #c9d1dc; white-space: nowrap; }
@@ -187,19 +192,17 @@
             @endif
         </tr>
     </thead>
+    @foreach ($groupes as $groupe)
+    @if ($groupe['libelle'] !== null)
     <tbody>
-        @foreach ($groupes as $groupe)
-        @if ($groupe['libelle'] !== null)
         <tr class="lot"><td colspan="{{ $situation ? 8 : 2 }}">{{ $groupe['libelle'] }}</td></tr>
-        @endif
-        @foreach ($groupe['lignes'] as $ligne)
-        <tr>
+    </tbody>
+    @endif
+    @foreach ($groupe['lignes'] as $ligne)
+    <tbody class="ligne">
+        <tr @if ($ligne['descriptif'] !== '') class="avec-descriptif" @endif>
             <td class="designation">
                 <div class="ligne-libelle">{{ $ligne['libelle'] }}</div>
-                @if ($ligne['descriptif'] !== '')
-                {{-- Texte nettoyé par TexteEnrichi::html() dans DocumentFacture. --}}
-                <div class="ligne-descriptif"><div class="riche">{!! $ligne['descriptif'] !!}</div></div>
-                @endif
             </td>
             @if ($situation)
             <td>{{ $ligne['quantite'] }}</td>
@@ -211,15 +214,23 @@
             @endif
             <td>{{ $ligne['total'] }}</td>
         </tr>
-        @endforeach
-        @if ($groupe['sous_total'] !== null && count($groupes) > 1)
+        @if ($ligne['descriptif'] !== '')
+        <tr class="descriptif">
+            {{-- Texte nettoyé par TexteEnrichi::html() dans DocumentFacture. --}}
+            <td colspan="{{ $situation ? 8 : 2 }}"><div class="ligne-descriptif"><div class="riche">{!! $ligne['descriptif'] !!}</div></div></td>
+        </tr>
+        @endif
+    </tbody>
+    @endforeach
+    @if ($groupe['sous_total'] !== null && count($groupes) > 1)
+    <tbody>
         <tr class="sous-total">
             <td class="designation" colspan="{{ $situation ? 7 : 1 }}">{{ $groupe['sous_total']['libelle'] }}</td>
             <td>{{ $groupe['sous_total']['montant'] }}</td>
         </tr>
-        @endif
-        @endforeach
     </tbody>
+    @endif
+    @endforeach
 </table>
 @endif
 
