@@ -163,6 +163,16 @@ class Facture extends Model
     }
 
     /**
+     * Tâche 3.14, lot D2 : l'original figé de la facture, s'il existe.
+     *
+     * @return HasOne<FactureDocument, $this>
+     */
+    public function documentOriginal(): HasOne
+    {
+        return $this->hasOne(FactureDocument::class, 'facture_id')->where('type', FactureDocument::ORIGINAL);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function createur(): BelongsTo

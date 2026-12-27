@@ -157,6 +157,33 @@ return [
         ],
         'fichier_facture' => 'Facture',
         'fichier_avoir' => 'Avoir',
+        // Lot D2 : l'état des règlements, un document à part qui ne remplace pas la facture.
+        'etat' => [
+            'titre' => 'État des règlements',
+            'au' => 'au :date',
+            'facture' => 'Facture n°',
+            'date_facture' => 'Date de la facture',
+            'colonnes' => [
+                'date' => 'Date',
+                'mode' => 'Mode',
+                'reference' => 'Référence',
+                'montant' => 'Montant',
+            ],
+            'modes' => [
+                'virement' => 'Virement',
+                'cheque' => 'Chèque',
+                'carte' => 'Carte bancaire',
+                'especes' => 'Espèces',
+            ],
+            'aucun' => 'Aucun règlement enregistré à ce jour.',
+            'total' => 'Total TTC de la facture',
+            'regle' => 'Déjà réglé',
+            'retenue' => 'Retenue de garantie, payable à sa libération',
+            'reste' => 'Reste à payer',
+            'acquittee' => 'Facture acquittée le :date',
+            'avis' => 'Ce document est un état des règlements à la date indiquée. Il ne remplace pas la facture n° :numero, qui seule fait foi.',
+            'fichier' => 'Etat-reglements',
+        ],
     ],
 
     'page' => 'Page',

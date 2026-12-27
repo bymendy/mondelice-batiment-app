@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
 final class FicheFacture
 {
     public const RELATIONS = ['chantier', 'devis', 'client', 'situation', 'factureOrigine', 'avoir', 'createur:id,name', 'valideePar:id,name', 'annuleePar:id,name',
-        'paiements.saisiPar:id,name', 'paiements.annulePar:id,name', 'litigePar:id,name'];
+        'paiements.saisiPar:id,name', 'paiements.annulePar:id,name', 'litigePar:id,name', 'documentOriginal'];
 
     /**
      * @param Facture $facture Avec les relations de `RELATIONS`.
@@ -53,6 +53,8 @@ final class FicheFacture
             'reste_exigible' => self::etatReglement($facture) === null ? null : GestionReglements::resteExigible($facture) / 100,
             'etat_reglement' => self::etatReglement($facture),
             'payee_le' => $facture->payee_le?->toDateString(),
+            // Lot D2 : l'original figé (rien tant que la facture n'a pas été imprimée ni rattrapée).
+            'original' => \App\Services\Pdf\ArchiveFacture::resume($facture->documentOriginal),
             'litige' => ! $facture->litige ? null : ['motif' => $facture->litige_motif, 'depuis' => FichePlanning::heure($facture->litige_le), 'par' => $facture->litigePar?->name],
             'rappel' => RappelsReglement::pour($facture),
             'paiements' => self::paiements($facture, $lecteur),

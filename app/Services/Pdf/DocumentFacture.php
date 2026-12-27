@@ -10,11 +10,15 @@ use App\Models\Entreprise;
 use App\Models\Facture;
 use App\Models\LigneDevis;
 use App\Models\LotDevis;
+use App\Models\Paiement;
 use App\Models\Parametre;
 use App\Models\SituationLigne;
 use App\Services\Entreprise\LabelsEntreprise;
 use App\Services\Entreprise\LogoEntreprise;
+use App\Services\Devis\AutomatisationsDevis;
 use App\Services\Entreprise\ProfilEntreprise;
+use App\Services\Factures\GestionReglements;
+use App\Services\Situations\GestionSituations;
 use App\Support\FormatDocument;
 use App\Support\TexteEnrichi;
 use Illuminate\Support\Collection;
@@ -535,6 +539,98 @@ final class DocumentFacture
         }
 
         return $detail;
+    }
+
+    /**
+     * Les deux pages HTML de l'état des règlements (lot D2). Ce document ne
+     * remplace pas la facture : il dit ce qui est payé et ce qui reste, au
+     * jour de la demande.
+     *
+     * @param Facture $facture Émise ou payée, avec ses paiements.
+     * @return array{corps: string, pied: string}
+     */
+    public function pagesEtat(Facture $facture): array
+    {
+        $donnees = $this->donneesEtat($facture);
+
+        return [
+            'corps' => view('pdf.etat-reglements', $donnees)->render(),
+            'pied' => view('pdf.pied', $donnees)->render(),
+        ];
+    }
+
+    /**
+     * @param Facture $facture
+     * @return string
+     */
+    public function nomDeFichierEtat(Facture $facture): string
+    {
+        $numero = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $facture->numero);
+
+        return $this->t('facture.etat.fichier') . '-' . trim((string) $numero, '-') . '.pdf';
+    }
+
+    /**
+     * Tout ce que la page de l'état des règlements affiche, déjà mis en forme.
+     *
+     * @param Facture $facture
+     * @return array<string, mixed>
+     */
+    public function donneesEtat(Facture $facture): array
+    {
+        $client = $this->client($facture, false);
+        $chantier = $facture->chantier;
+        $jour = AutomatisationsDevis::aujourdhui();
+
+        // Les paiements actifs seulement : un paiement annulé ne compte pas.
+        $reglements = [];
+        foreach ($facture->paiements->where('statut', Paiement::ACTIF) as $paiement) {
+            $reglements[] = [
+                'date' => $this->format->date($paiement->date_paiement),
+                'mode' => $this->t('facture.etat.modes.' . $paiement->mode),
+                'reference' => (string) $paiement->reference,
+                'montant' => $this->format->montant($paiement->montant),
+            ];
+        }
+
+        // En centimes. Le reste exigible ne compte pas une retenue de garantie qui n'est pas encore libérée.
+        $total = GestionSituations::cts($facture->total_ttc);
+        $regle = GestionSituations::cts($facture->montant_regle);
+        $resteDu = max(0, $total - $regle);
+        $exigible = min($resteDu, GestionReglements::resteExigible($facture));
+        $retenue = $resteDu - $exigible;
+
+        $ligne = fn (string $cle, int $centimes, string $classe = ''): array => ['libelle' => $this->t('facture.etat.' . $cle), 'montant' => $this->format->montant($centimes / 100), 'classe' => $classe];
+        $totaux = [$ligne('total', $total, 'ht'), $ligne('regle', $regle)];
+        if ($retenue > 0) {
+            $totaux[] = $ligne('retenue', $retenue);
+        }
+        $totaux[] = $ligne('reste', $exigible, 'ttc');
+
+        return [
+            'langue' => $this->langue,
+            't' => (array) trans('documents', [], $this->langue),
+            'logo' => $this->logo,
+            'entreprise' => $this->blocEntreprise(),
+            'titre' => $this->t('facture.etat.titre'),
+            'sous_titre' => $this->t('facture.etat.au', ['date' => $this->format->date($jour)]),
+            'reperes' => array_values(array_filter([
+                ['nom' => $this->t('facture.etat.facture'), 'valeur' => (string) $facture->numero],
+                $facture->date_facture === null ? null : ['nom' => $this->t('facture.etat.date_facture'), 'valeur' => $this->format->date($facture->date_facture)],
+                $facture->echeance_le === null ? null : ['nom' => $this->t('facture.echeance'), 'valeur' => $this->format->date($facture->echeance_le)],
+            ])),
+            'client' => ['nom' => (string) ($client['nom'] ?? ''), 'lignes' => $this->lignesClient($client)],
+            'chantier' => $this->lignesAdresse($this->adresseChantier($facture, false)),
+            'objet' => $chantier === null ? '' : trim($chantier->numero . ' — ' . $chantier->titre, ' —'),
+            'reglements' => $reglements,
+            'totaux' => $totaux,
+            // « Acquittée » seulement si la facture est payée en entier.
+            'acquittee' => (string) $facture->statut === Facture::PAYEE && $facture->payee_le !== null
+                ? $this->t('facture.etat.acquittee', ['date' => $this->format->date($facture->payee_le)])
+                : null,
+            'avis' => $this->t('facture.etat.avis', ['numero' => (string) $facture->numero]),
+            'pied' => $this->pied(),
+        ];
     }
 
     /**

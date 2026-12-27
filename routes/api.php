@@ -590,4 +590,6 @@ Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
  */
 Route::middleware(['auth:sanctum', 'require.mfa'])->group(function () {
     Route::get('factures/{facture}/pdf', [\App\Http\Controllers\FacturePdfController::class, 'show'])->whereNumber('facture');
+    // Lot D2 : l'état des règlements, un second document qui ne remplace pas la facture.
+    Route::get('factures/{facture}/etat-reglements/pdf', [\App\Http\Controllers\FacturePdfController::class, 'etat'])->whereNumber('facture');
 });

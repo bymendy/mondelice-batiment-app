@@ -26,3 +26,9 @@ Schedule::command('chantiers:garanties')
     ->dailyAt('03:30')
     ->timezone((string) config('app.fuseau_metier', 'Europe/Paris'))
     ->withoutOverlapping();
+
+// Tâche 3.14, lot D2 : rattrapage des originaux de factures, toutes les heures.
+// Une facture émise mais jamais imprimée est figée ici.
+Schedule::command('factures:figer')
+    ->hourly()
+    ->withoutOverlapping();
